@@ -1,6 +1,8 @@
 plugins {
-    id("syncr.java-conventions")
+    id("syncr.library")
 }
+
+description = "syncr storage in a directory, including mounted network shares."
 
 dependencies {
     api(project(":syncr-storage-spi"))

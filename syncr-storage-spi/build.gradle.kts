@@ -1,3 +1,5 @@
 plugins {
-    id("syncr.java-conventions")
+    id("syncr.library")
 }
+
+description = "The interface a storage provider implements for syncr."

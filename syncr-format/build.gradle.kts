@@ -1,6 +1,8 @@
 plugins {
-    id("syncr.java-conventions")
+    id("syncr.library")
 }
+
+description = "The binary format of syncr repositories."
 
 dependencies {
     api(project(":syncr-model"))

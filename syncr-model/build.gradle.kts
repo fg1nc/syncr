@@ -1,6 +1,8 @@
 plugins {
-    id("syncr.java-conventions")
+    id("syncr.library")
 }
+
+description = "The data model of syncr: versions, vector clocks, paths and history. No dependencies."
 
 // The model has no runtime dependencies on purpose: no JDBC, no filesystem,
 // no provider SDK (SYN-034 acceptance). The check below keeps it that way.

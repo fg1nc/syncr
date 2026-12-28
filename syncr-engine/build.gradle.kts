@@ -1,6 +1,8 @@
 plugins {
-    id("syncr.java-conventions")
+    id("syncr.library")
 }
+
+description = "The synchronization engine of syncr: create, connect, sync, verify and restore an encrypted folder."
 
 dependencies {
     api(project(":syncr-model"))

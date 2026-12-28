@@ -62,3 +62,14 @@ tasks.register<Sync>("assembleRelease") {
     description = "Collect release packages and checksums for this host in build/releases."
     into(layout.buildDirectory.dir("releases"))
 }
+
+// The modules that apply syncr.library, laid out as a Maven repository in build/maven.
+val stageLibraries = tasks.register("stageLibraries") {
+    group = "distribution"
+    description = "Collect the libraries for Maven Central in build/maven."
+}
+subprojects {
+    plugins.withId("maven-publish") {
+        stageLibraries.configure { dependsOn(tasks.named("publishAllPublicationsToStagingRepository")) }
+    }
+}

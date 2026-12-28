@@ -1,6 +1,8 @@
 plugins {
-    id("syncr.java-conventions")
+    id("syncr.library")
 }
+
+description = "The version and build information of syncr."
 
 // What --version prints, shared by syncr and syncr-relay. No dependencies: the relay ships without
 // the engine.

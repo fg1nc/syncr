@@ -139,3 +139,7 @@ jobs:
           ./gradlew assemble --no-daemon --no-build-cache --rerun-tasks
           find . -path '*/build/libs/*.jar' -type f | sort | xargs sha256sum > /tmp/second.sum
           diff /tmp/first.sum /tmp/second.sum && echo "identical archives: $(wc -l < /tmp/first.sum)"
+      - name: use the libraries from a project outside this build
+        run: |
+          ./gradlew stageLibraries --no-daemon
+          ./gradlew -p examples/library run -Pstaged --no-daemon
