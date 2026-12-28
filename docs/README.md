@@ -12,6 +12,7 @@ when using an older build.
 | Add a device | [Share a repository](SHARING.md) · [Direct pairing](P2P-CLI.md) |
 | Review edits | [Conflicts](CONFLICTS.md) · [Bulk changes](BULK-REVIEW.md) |
 | Recover data | [Copy by date](SNAPSHOT-RESTORE.md) · [Rebuild or restore](RECOVERY.md) |
+| Build on Syncr | [Use it in a Java project](LIBRARY.md) |
 
 ## Run Syncr
 

@@ -1,6 +1,8 @@
 plugins {
-    id("syncr.java-conventions")
+    id("syncr.library")
 }
+
+description = "The local state of a syncr folder, in an embedded H2 database."
 
 dependencies {
     api(project(":syncr-model"))

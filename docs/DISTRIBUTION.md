@@ -286,6 +286,44 @@ that dies before the socket has proved it is not. It exists because a backend th
 not open a connection in the native image shipped once already, unnoticed because
 this smoke only ever asked for `--backend filesystem`.
 
+### Publishing the libraries
+
+After the release, the workflow publishes the [libraries](LIBRARY.md) to Maven Central if the
+repository variable `SYNCR_MAVEN_CENTRAL` is `true`. A published version can never be changed or
+removed. A module is published when its build file applies `syncr.library`.
+
+To see what would be sent, and to run the example against it:
+
+```sh
+./gradlew stageLibraries                         # build/maven, unsigned without a key
+./gradlew -p examples/library run -Pstaged
+```
+
+A repository administrator sets it up once:
+
+1. Create an account on [central.sonatype.com](https://central.sonatype.com) and add the
+   namespace `io.fginc`. It gives a TXT record to add to the DNS of `fginc.io`. Then verify it.
+2. Generate a user token on the [account page](https://central.sonatype.com/account).
+3. Create a signing key and publish its public half. Keep a backup of the private one.
+
+   ```sh
+   gpg --quick-gen-key "syncr releases" rsa4096 sign 5y
+   gpg --keyserver keyserver.ubuntu.com --send-keys FINGERPRINT
+   ```
+4. Create the GitHub environment `maven-central`, limited to tags matching `v*`, and store the
+   four secrets there. Each command asks for its value, except the key, which it reads from GnuPG.
+
+   ```sh
+   gh secret set MAVEN_CENTRAL_USERNAME --env maven-central
+   gh secret set MAVEN_CENTRAL_PASSWORD --env maven-central
+   gpg --armor --export-secret-keys FINGERPRINT | gh secret set MAVEN_SIGNING_KEY --env maven-central
+   gh secret set MAVEN_SIGNING_PASSWORD --env maven-central
+   gh variable set SYNCR_MAVEN_CENTRAL --body true
+   ```
+
+If the job fails before the upload, run it again. If Maven Central refuses the files, it says why
+and publishes nothing.
+
 ## Verify before installing
 
 Download the archive, matching `.sbom.cdx.json`, `.zip.sha256`, and

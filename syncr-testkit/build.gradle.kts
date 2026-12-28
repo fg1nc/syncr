@@ -1,6 +1,8 @@
 plugins {
-    id("syncr.java-conventions")
+    id("syncr.library")
 }
+
+description = "The conformance tests a syncr storage provider must pass."
 
 dependencies {
     api(project(":syncr-model"))

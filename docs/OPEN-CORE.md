@@ -41,4 +41,5 @@ the reasons. Apache-2.0 also lets others sell the application, subject to its te
 [NOTICE](../NOTICE) and the [contribution terms](../CONTRIBUTING.md). Review third-party licenses and
 branding separately.
 
-See the [plugin proposal](PLUGIN-ARCHITECTURE.md) for extension boundaries.
+The [libraries](LIBRARY.md) let other Java programs use the engine, without a promise of
+compatibility before 1.0. See the [plugin proposal](PLUGIN-ARCHITECTURE.md) for extension boundaries.

@@ -794,3 +794,21 @@ The client implements the public [wire contract](RELAY.md) independently and use
 `TestRelay` for integration tests. A clean checkout builds without the relay implementation.
 Anyone can implement the protocol. The distributed relay binary has separate
 [license terms](RELAY-OPERATOR.md#license).
+
+## ADR-094 — The modules are published as libraries on Maven Central
+
+Other programs, separate services and storage providers need the engine without a copy of this
+repository. Each release publishes its modules under `io.fginc.syncr`, except the command line
+and the web interface, which are programs.
+
+They carry no promise of compatibility before 1.0. The engine was written for the application,
+and the projects that use it will show which entry points deserve to be kept stable. The storage
+SPI keeps its own major version.
+
+| Alternative | Why not |
+| --- | --- |
+| GitHub Packages | Asks for a token, even to download a public library |
+| Build other projects inside a checkout | Ties their build and their version to this one |
+| One small library with a stable interface first | Nobody uses it yet, so its shape would be a guess |
+
+A version on Maven Central stays there for good, so the libraries are the last step of a release.

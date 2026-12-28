@@ -1,7 +1,9 @@
 plugins {
-    id("syncr.java-conventions")
+    id("syncr.library")
     `java-test-fixtures`
 }
+
+description = "syncr storage over FTP and FTPS."
 
 dependencies {
     api(project(":syncr-storage-spi"))
