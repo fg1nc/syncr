@@ -24,8 +24,8 @@ pluginManager.withPlugin("java-test-fixtures") {
 
 publishing.publications.create<MavenPublication>("library") { from(javaComponent) }
 
+val metadata = "$name-$version.module"
 rootProject.tasks.named<Sync>("stageLibraries") {
-    val metadata = "${project.name}-${project.version}.module"
     from(tasks.named("jar"))
-    from(tasks.named("generateMetadataFileForLibraryPublication")) { rename { metadata } }
+    from(tasks.named("generateMetadataFileForLibraryPublication")) { rename(".*", metadata) }
 }
