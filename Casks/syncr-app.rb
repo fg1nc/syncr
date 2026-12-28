@@ -1,8 +1,8 @@
 cask "syncr-app" do
-  version "0.4.0"
-  sha256 "88d7f6d8f95bf3dca6aac43c3cfaa9f87db8f45ffd82a3ac514ef765f3efa8ea"
+  version "0.4.1"
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
 
-  url "https://github.com/fg1nc/syncr/releases/download/v0.4.0/syncr-0.4.0-macos-aarch64-app.zip"
+  url "https://github.com/fg1nc/syncr/releases/download/v0.4.1/syncr-0.4.1-macos-aarch64-app.zip"
   name "syncr"
   desc "Menu bar app for syncr, with the native command inside it"
   homepage "https://github.com/fg1nc/syncr"
