@@ -1,4 +1,4 @@
-# Java / Gradle (implementation starts after the roadmap)
+# Java / Gradle
 .gradle/
 build/
 out/
@@ -23,3 +23,6 @@ out/
 # Python bytecode from the repository tools in tools/
 __pycache__/
 *.pyc
+
+# The relay, cloned here to be built, is a separate closed project: never add it.
+/syncr-relay/
