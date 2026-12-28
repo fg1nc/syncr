@@ -1,21 +1,27 @@
-# Syncr implementation roadmap · CLI and desktop
+# CLI and desktop behavior
 
-**Goal** — install Syncr once and manage the same folders from a shell or the desktop. Each user has one daemon. A one-off sync works without starting a background service. The web app is the full control panel. The tray or menu bar offers shortcuts and remains available when the service stops.
+Use [Getting started](GETTING-STARTED.md) for setup and [Desktop health](DESKTOP-HEALTH.md)
+for day-to-day monitoring. These checks cover how the CLI, dashboard and desktop clients
+coordinate with the per-user daemon. See [platform readiness](DESKTOP-READINESS.md) for tested configurations.
 
-Baseline eeefb81 already has bidirectional sync, a daemon, an embedded web app, OS service helpers and a Mac menu. A two-folder test on macOS reproduced a lock error on a hosted folder, a failure below the root and a JSON status filter that returned both folders. These are the first regression tests. No separate `update` is planned because `sync` already receives and publishes in one invocation.
+## Command reference
 
-## Delivery sequence
-
-| Phase | Deliverable | Ready when |
-| --- | --- | --- |
-| 1 · Everyday CLI | SYN-065–067 · Select the folder, report status and route work to the owning daemon. | From `notes/2026`, sync just `notes` with the daemon running or stopped. The sibling `notes2` never appears in filtered text or JSON. |
-| 2 · Service lifecycle | SYN-068 · Open the dashboard, stop, restart and attach without duplicate processes. | A browser can close and the Mac icon can quit while another device continues receiving changes. A deliberate stop stays stopped. |
-| 3 · Install and login | SYN-069–070 · Provide one command on PATH and a shared per-user login setting. | After install, a fresh shell finds `syncr`. On sign-in the selected mode starts exactly once. Disabling it leaves the current session alone. |
-| 4 · Desktop clients | SYN-071–073 · Mac menu, Windows tray and Linux desktop. | Each client shows errors, paused state and conflicts, opens the dashboard, and has independent controls for the icon and the daemon. |
-| 5 · Full web control | SYN-074–075 · Complete setup, peer, provider, recovery and administration workflows. | From a fresh account, connect two folders, resolve a conflict, restore a file, export a recovery kit and retire a device without a shell. |
-| 6 · Release evidence | SYN-076 · Exercise packaged builds, upgrades, rollback and sign-in across platforms. | Publish a result per OS and installation type, naming gaps and unsupported desktop sessions. |
-
-**Scheduling** — begin packaging alongside phase 1. Start the web work as soon as the shared daemon operations are available. The three desktop clients can progress independently once startup behavior is defined. Ship CLI improvements first, then each verified desktop package. Full desktop readiness requires all three platforms. Existing provider, security and soak gates remain in force. Budget roughly 8–14 additional engineer-weeks for the whole track, with low confidence until the Windows and Linux login tests and the web command inventory are complete.
+```text
+syncr inspect <folder>
+syncr init <folder> --backend filesystem --location <dir>
+syncr sync --folder <folder>
+syncr verify --folder <folder>
+syncr history <path> --folder <folder>
+syncr restore --folder <folder> --into <empty-dir>
+syncr conflicts list --folder <folder>
+syncr daemon start
+syncr status
+syncr status --all
+syncr ui --open
+syncr daemon login [off|background|desktop]
+syncr help peer
+syncr help repo
+```
 
 ## User-facing contract
 
@@ -30,8 +36,6 @@ Baseline eeefb81 already has bidirectional sync, a daemon, an embedded web app, 
 ## Release test
 
 Use two isolated users and a disposable backend. Create and join, change a different file on each side, sync, and compare bytes. Repeat in a nested directory with the daemon active. Exercise simultaneous starts, no UI, interrupted service, missing credentials and a paused folder. Test peer and hybrid delivery independently. Repeat the main workflow entirely from the desktop, then log out and back in for each startup option. Upgrade and roll back with the same folders, confirm there is one coordinator per root, and uninstall without removing user data.
-
-The work packages SYN-065 through SYN-076 are M8 additions. The effort estimate is incremental to the original beta plan. Each package needs tests and user documentation. A package number identifies planned work and does not imply a published GitHub issue.
 
 ### Repeatable local dashboard check
 

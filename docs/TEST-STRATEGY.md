@@ -78,8 +78,7 @@ rollback. Separate legacy-file and H2-schema fixtures test preservation and byte
 equality after rejecting newer formats. Tampered/missing inventory entries fail verification.
 The real previous-archive option, native service test limits, signature identity and remaining
 publication gates are recorded in [DISTRIBUTION.md](DISTRIBUTION.md#build-and-release-evidence).
-See [Choosing runners](DISTRIBUTION.md#choosing-runners) for self-hosted CI, manual
-platform overrides and tagged releases.
+See [Choosing runners](DISTRIBUTION.md#choosing-runners) for CI environments and tagged releases.
 
 ## SYN-044 P2P verification gates
 
@@ -148,20 +147,14 @@ by message on both the collector and the store, unconditionally, while a read-on
 still deletes nothing. An authenticated peer is refused all fifteen daemon control verbs,
 none of them as `NOT_FOUND`, and the session survives the refusal.
 
-P2P-12 also wanted a real two-computer run, and there is one.
-A workflow kept with the relay, outside the application, pairs the self-hosted
-Linux runner with the self-hosted macOS runner over the tailnet and drives the supported
-commands end to end: Debian 13 on x86_64 and macOS on arm64, two operating systems and two
-architectures. Run 35109282497 passed initial sync, offline edits, a concurrent conflict and
-a `SIGKILL` of the receiving daemon with a 64 MB object in flight. Every scenario ends in a
+The [two-device test](probes/SYN-049.md) on Linux and macOS covered initial sync,
+offline edits, a concurrent conflict and a `SIGKILL` of the receiving daemon with a 64 MB object in flight. Every scenario ends in a
 digest comparison from `tools/p2p_smoke.py`, which refuses two captures from one host, so a
-pass cannot come from comparing a device with itself. It is dispatched by hand; it holds
-ports open and takes the better part of half an hour.
+pass cannot come from comparing a device with itself.
 
 The [implementation evidence](probes/SYN-049.md) maps each parent criterion and records the
 run. One gap stays open there: the declared `DISK_FULL` peer code that nothing emits.
-[P2P-SMOKE.md](P2P-SMOKE.md) keeps the manual procedure for machines outside the runner
-fleet.
+[P2P-SMOKE.md](P2P-SMOKE.md) keeps the manual procedure for machines on separate networks.
 
 ## The matrix has to actually run
 
@@ -216,8 +209,7 @@ refused for any root that retains history.
 the rendezvous the P2P run uses, with the SSH server on a third machine that belongs to
 neither device. Each device refuses to run when the server or its peer turns out to be the
 machine it is on, because three jobs can land on two runners and that run would pass while
-proving less than it claims. A workflow kept outside the application runs it on
-machines of ours, by hand; the recorded result is in probes/SYN-050.md.
+proving less than it claims. See the [recorded result](probes/SYN-050.md).
 
 `tools/hybrid_smoke.py` is HYBRID-14. It pairs two daemons with their own configuration
 directories, attaches them to the sshd in `docker/compose.yaml`, and runs catch-up, a server
@@ -264,7 +256,7 @@ away: relay-only initial sync, an incremental edit/add/delete, the return to a d
 the stored address answers again, and convergence after the relay process is killed. It asserts
 against the relay's own counters as well as the folders, so "the devices synced" cannot pass while
 the relay carried nothing, and it refuses to run against a configuration directory outside its own
-working directory. The relay's own workflow runs it every night.
+working directory.
 
 Two more runs cover what one host on loopback cannot, and SYN-043 records both in its
 [closing evidence](probes/SYN-043.md). One puts the two devices on

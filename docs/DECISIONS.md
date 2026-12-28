@@ -21,7 +21,7 @@ Decision register for [the roadmap](../ROADMAP.md), updated 2026-09-15. “Propo
 | ADR-015 | Presentation | CLI and daemon first; GUI later. **Extended 2026-09-19:** the first desktop surface is a macOS menu bar app ([macos/SyncrMenuBar](../macos/SyncrMenuBar/README.md)). It carries the GraalVM native `syncr`, starts the daemon when opened and links `~/.local/bin/syncr` when the machine has none; beyond that lifecycle it is a client of the loopback API — no passphrase, no repository, no sync state of its own | Exposes testable sync/recovery workflows before adding desktop surface area. Bundling the binary makes installing the app the whole installation, with no JVM to find and no second download. Keeping everything else a client means every folder action already exists as a route the CLI and web interface use, so a third surface cannot drift into its own semantics or become a second place where sync logic lives. The Windows app ([windows/SyncrTray](DISTRIBUTION.md#windows-app-native), 2026-12-26) follows the same rules over the control socket. An existing syncr install is never replaced: a menu bar icon overwriting a Homebrew or Gradle install would be a surprise, so it is reported and left alone. Signing the bundled binary and cross-platform front ends stay with SYN-030 | M0/M4 |
 | ADR-016 | Provider sequence | Filesystem → WebDAV → FTP/FTPS and Dropbox | Reference conformance first, then requested integrations | M2/M5/M6 |
 | ADR-017 | Repository compatibility | New syncr format; independent local-schema and remote-format versions | No compatibility promise with Syncany or unsupported future formats | M0/M9 |
-| ADR-018 | License and code reuse | **Amended by ADR-091 for the relay. Apache-2.0** (SPDX `Apache-2.0`), accepted by merging SYN-001; new code; Syncany inspiration documented, no Syncany source | Permissive with an explicit patent grant, the usual choice for a plugin ecosystem; compatible with every dependency (Bouncy Castle MIT, picocli and Commons Net Apache-2.0, H2 MPL-2.0/EPL-1.0 as a dependency, Dropbox SDK MIT); GPL-3.0-or-later was the alternative if copyleft had been wanted | closed |
+| ADR-018 | License and code reuse | **See ADR-093 for the separate relay. Apache-2.0** (SPDX `Apache-2.0`), accepted by merging SYN-001; new code; Syncany inspiration documented, no Syncany source | Permissive with an explicit patent grant, the usual choice for a plugin ecosystem; compatible with every dependency (Bouncy Castle MIT, picocli and Commons Net Apache-2.0, H2 MPL-2.0/EPL-1.0 as a dependency, Dropbox SDK MIT); GPL-3.0-or-later was the alternative if copyleft had been wanted | closed |
 | ADR-019 | Commit namespace layout | **Accepted 2026-09-14, clarified by SYN-004:** `commits/<actor>/<seq div 1000>/<seq>`; complete pagination and periodic full discovery | [COST-MODEL.md](COST-MODEL.md): buckets bound a recent-directory listing per actor, but new actors, abandoned sequence gaps and delayed entries require full repair. Current full polls still enumerate history; a future fast pass cannot replace them. Paths disclose writer count and sequence progress. The byte layout is unchanged | decided; bounded fast pass is an optimization, not a correctness assumption |
 | ADR-021 | CLI framework | picocli 4.7 for command parsing, help and completion; secrets only through interactive options, never as arguments | Owner decision 2026-09-14. Annotation-driven subcommands match the planned command tree; interactive options enforce the protected-input commitment; the library has no transitive dependencies | M1 done |
 | ADR-020 | Daemon topology and control channel | **Accepted 2026-09-14, clarified by SYN-004:** one daemon per user configuration, one coordinator/database per root; CLI over an owner-restricted Unix-domain socket | [Topology alternatives, protocol, implementation and test evidence](probes/SYN-004.md): shares JVM/lifecycle across roots, excludes competing writers and avoids a CLI TCP endpoint. Named pipes are not implemented. Separate authenticated loopback web UI is SYN-037; Windows inherited-ACL assumptions still need platform validation | decided; platform security delivery gates remain |
@@ -750,33 +750,8 @@ devices, and FolderCliTest the commands.
 
 ## ADR-091 — The application stays under Apache-2.0 and the relay moves to AGPL-3.0
 
-Superseded for the relay by ADR-093.
-
-Pro sells hosted services, starting with a relay. The application gains from the
-widest adoption, so it keeps Apache-2.0 with its storage SPI, format, protocol and
-documentation. The relay is what a competitor would host, so it takes the GNU AGPL
-version 3 only. Whoever offers a modified relay over a network owes its users the
-source. Hosting an unmodified relay stays allowed.
-
-| Alternative | Why not |
-| --- | --- |
-| Apache-2.0 for everything | A competitor could improve the relay and keep the changes closed |
-| AGPL-3.0 for everything | Some companies refuse it on their computers, and third-party storage providers would need an exception |
-| FSL or BSL for the relay | Would stop competing hosts, but is not open source, which weakens trust in an encryption tool |
-
-The relay is the `syncr-relay` directory. It depends on
-`syncr-about` and picocli, both under Apache-2.0, which the AGPL accepts. The client
-never links to the relay. It has its own implementation of the wire contract in
-[RELAY.md](RELAY.md), so anyone can write another relay under other terms. The tests of
-`syncr-engine` do run against the relay classes. They are not part of any archive.
-
-The change applies from the next version. Copies of 0.1.2 and earlier keep Apache-2.0.
-The DCO gives the project contributions under the same license and no right to
-relicense them. Selling the relay under other terms, or hosting a modified one without
-publishing it, would need a contributor agreement before the first outside
-contribution to it.
-
-Spotless requires the license identifier in every Java file of the relay.
+Superseded by ADR-093. The proposed AGPL relay was never distributed outside the project.
+The client and its storage SPI retain Apache-2.0. Earlier releases keep their original license.
 
 ## ADR-092 — Every device signs its history
 
@@ -815,24 +790,7 @@ a device does with forged and later commits, and StateStoreTest the key's life.
 Supersedes ADR-091 for the relay. The application keeps Apache-2.0, with its storage SPI,
 format, protocol and documentation.
 
-The relay is what a paid service would host. Closed source protects that service better
-than the AGPL, which still lets a competitor host an unmodified relay. The cost in trust
-is small, because the relay cannot read what it carries: the two devices authenticate and
-encrypt end to end, in open code. Its binary stays free, so Community users can host one.
-Its terms allow any use, including at work, and forbid selling it, redistributing it and
-offering it as a paid service. The contract in [RELAY.md](RELAY.md) stays public, so
-anyone may write another relay.
-
-| Alternative | Why not |
-| --- | --- |
-| Keep AGPL-3.0 in the public repository | A competitor could sell a hosted relay from the first day |
-| FSL or BSL with public source | Same limits on competitors, but a second set of public code to maintain and explain |
-| No relay outside the paid service | Two devices that cannot reach each other would need a subscription |
-
-This public repository starts without the earlier history, because that history contains
-the relay. The earlier repository stays private and keeps both. The application builds, passes its tests and ships without the relay: its
-tests use a small relay of their own, `TestRelay`. The private side runs the client
-against the real relay before each relay is published.
-
-No version under the AGPL was distributed outside the project. Opening the source later
-stays possible. Taking back a published license would not.
+The client implements the public [wire contract](RELAY.md) independently and uses
+`TestRelay` for integration tests. A clean checkout builds without the relay implementation.
+Anyone can implement the protocol. The distributed relay binary has separate
+[license terms](RELAY-OPERATOR.md#license).

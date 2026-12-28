@@ -23,11 +23,10 @@ Remove only that repository after inspecting the results.
 
 ## Recorded run: 2026-09-15
 
-[Machine-readable evidence](evidence/provider-release-2026-09-15.json) records the final SYN-024 validation at source `7b1990d`, based on merged SYN-004 commit `5d058a2`, tested on Darwin arm64 with Eclipse Adoptium Java 25.0.4+7-LTS and Gradle 9.7.1. `./gradlew build` passed **524 tests**, zero failures/errors/skips, including all **48** shared matrix cases, **85** engine tests and the concurrent memory-provider regression. All **15 Python tests** passed, including nine release-gate regressions; the cost-model and backlog checks also passed. The recorded source revision precedes the final documentation-only evidence update.
-
-Earlier in this task, on the working tree based on `5d9cb0c`, the generic smoke passed against the local filesystem, Apache httpd 2.4 `mod_dav`, and Nextcloud 31 containers (one two-client smoke each). The additional WebDAV command passed 74 tests: 46 against the independent containers and 28 in-process adapter/conformance tests; none failed or skipped. Those independent service runs preceded the extreme Retry-After/release-gate fixes and the rebase. They are retained under `prior_independent_service_run` as historical evidence and were **not rerun against the final implementation**.
-
-The corrected release runner exited **1 as designed** under `--require-live`: its fixture exit code was zero, all 48 required matrix cases passed, and the sole missing live family was **Dropbox**. No independent service configurations were supplied to this final runner invocation; the actual local filesystem/protocol matrix sessions supply the other five families. No real Dropbox credentials were available for this run. This evidence therefore supports the implementation and local provider alpha checks, while the live Dropbox acceptance item remains open.
+The [recorded run](evidence/provider-release-2026-09-15.json) passed all 48 required
+fixture cases. The live gate correctly reported incomplete coverage because Dropbox
+had no live result. Local filesystem, SFTP, WebDAV, FTP and FTPS tests cannot
+substitute for a live Dropbox check. See the report for the exact environment and scope.
 
 ## Reproducible gates
 
