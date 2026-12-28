@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Syncr · Synchronisation de dossiers</title>
+    <meta
+      name="description"
+      content="Synchronisez vos dossiers entre appareils, en direct ou via le stockage chiffré de votre choix."
+    />
+    <link rel="icon" type="image/svg+xml" href="./signal.svg" />
+    <link rel="stylesheet" href="./site.css" />
+    <style>
+      #feature-map { margin-top: 4rem; scroll-margin-top: 6rem; }
+      #feature-map h3 { font-size: clamp(26px, 3vw, 40px); margin: 0 0 12px; }
+      #feature-map p { max-width: 76ch; color: var(--muted); margin: 10px 0; }
+      #feature-map a { color: var(--action); text-decoration: underline; text-underline-offset: 4px; }
+      #feature-map select { color: inherit; background: var(--bg); font: inherit; padding: 8px; border: 1px solid var(--muted); border-radius: 4px; margin: 12px 12px 12px 4px; }
+      .milestone { display: grid; grid-template-columns: minmax(145px, 18%) 1fr 145px; gap: 18px; border-top: 1px solid var(--line); padding: 18px 0; }
+      .milestone[hidden] { display: none; }
+      .milestone b, .milestone span { font: 600 14px/1.6 var(--mono); color: var(--action); }
+      .milestone span { text-align: right; }
+      .milestone small { display: block; color: var(--muted); font: 13px/1.6 var(--mono); }
+      #feature-map .milestone p { margin: 4px 0 0; font-size: 16px; }
+      @media (max-width: 700px) {
+        .milestone { grid-template-columns: 1fr auto; gap: 10px; }
+        .milestone div { grid-area: 2 / 1 / 3 / -1; }
+      }
+    </style>
+  </head>
+  <body>
+    <svg aria-hidden="true" width="0" height="0" style="position: absolute">
+      <defs>
+        <symbol id="next" viewBox="0 0 24 24">
+          <path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" fill="none" stroke-width="1.8" />
+        </symbol>
+        <symbol id="ext" viewBox="0 0 24 24">
+          <path d="M5 19 19 5M6 5h13v13" stroke="currentColor" fill="none" stroke-width="1.8" />
+        </symbol>
+        <symbol id="signal" viewBox="0 0 40 40">
+          <path d="M3 17v6m7-13v20m7-27v34m7-29v24m7-20v16m6-11v6" stroke="currentColor" stroke-width="4" />
+        </symbol>
+      </defs>
+    </svg>
+    <header class="wrap" id="haut">
+      <a href="#haut" class="brand"
+        ><svg aria-hidden="true"><use href="#signal" /></svg>Syncr</a
+      >
+      <nav aria-label="Navigation principale">
+        <a href="#presentation">Présentation</a><a href="#fonctions">Fonctionnalités</a
+        ><a href="#demarrage">Démarrage</a><a href="#documentation">Documentation</a>
+      </nav>
+      <a href="https://github.com/fg1nc/syncr" class="repo"
+        >GitHub <svg aria-hidden="true"><use href="#ext" /></svg
+      ></a>
+    </header>
+    <main class="wrap">
+      <section class="hero">
+        <div class="intro">
+          <div class="label">Synchronisation de dossiers · Préversion 0.2.0</div>
+          <h1>Vos fichiers.<br /><em>Vos règles.</em></h1>
+          <p>
+            Synchronisez vos dossiers en direct ou via le stockage de votre choix. Syncr chiffre les fichiers
+            avant leur envoi au stockage et conserve les deux versions en cas de modifications simultanées.
+          </p>
+          <div class="actions">
+            <a class="btn primary" href="#demarrage"
+              >Essayer Syncr <svg aria-hidden="true"><use href="#next" /></svg></a
+            ><a class="btn" href="#presentation">Voir les modes</a>
+          </div>
+        </div>
+        <img class="art" alt="" width="1600" height="1280" src="./signal.png" fetchpriority="high" />
+      </section>
+      <section class="band split" id="presentation">
+        <div>
+          <div class="eyebrow">Présentation</div>
+          <h2>Par où passent vos fichiers&nbsp;?</h2>
+          <p>
+            Choisissez un mode pour chaque dossier. Le bon choix dépend du moment où vos appareils peuvent se
+            joindre.
+          </p>
+        </div>
+        <div>
+          <div class="modes" role="group" aria-label="Mode de synchronisation" hidden>
+            <button aria-controls="direct">En direct</button><button aria-controls="store">Stockage</button
+            ><button aria-controls="hybrid">Hybride</button>
+          </div>
+          <div class="route" id="direct">
+            <h3>D’un appareil à l’autre</h3>
+            <p>
+              Vos deux ordinateurs sont allumés en même temps&nbsp;? Après appairage, ils échangent les
+              modifications directement. Si le réseau bloque la connexion, vous pouvez configurer un relais.
+            </p>
+            <a class="link" href="https://github.com/fg1nc/syncr/blob/main/docs/P2P-CLI.md"
+              >Appairer deux appareils ↗</a
+            >
+          </div>
+          <div class="route" id="store">
+            <h3>Un point de rencontre chiffré</h3>
+            <p>
+              Publiez les modifications sur un disque, un serveur ou Dropbox. Le second appareil les récupère
+              à sa prochaine connexion. La phrase secrète se transmet séparément.
+            </p>
+            <a class="link" href="https://github.com/fg1nc/syncr/blob/main/docs/PROVIDER-QUICKSTART.md"
+              >Choisir son stockage ↗</a
+            >
+          </div>
+          <div class="route" id="hybrid">
+            <h3>Deux chemins pour un dossier</h3>
+            <p>
+              Échangez directement lorsque vos appareils se voient et publiez aussi vers un stockage chiffré.
+              Un ordinateur éteint pendant l’échange pourra récupérer les fichiers publiés plus tard.
+            </p>
+            <a class="link" href="https://github.com/fg1nc/syncr/blob/main/docs/HYBRID-SMOKE.md"
+              >Tester le mode hybride ↗</a
+            >
+          </div>
+        </div>
+      </section>
+      <section class="band" id="fonctions">
+        <div class="eyebrow">Fonctionnalités</div>
+        <h2>Du premier envoi à la restauration.</h2>
+        <p><a href="#feature-map" style="color: var(--action)">Comparer les versions et les offres ↓</a></p>
+        <ul>
+          <li>
+            <small>01 /</small>
+            <h3>Stockage au choix</h3>
+            <p>Utilisez un dossier local, un disque monté, SFTP, WebDAV, FTPS ou Dropbox.</p>
+          </li>
+          <li>
+            <small>02 /</small>
+            <h3>Chiffrement local</h3>
+            <p>
+              Le stockage reçoit des objets chiffrés de taille fixe, de 1 Mio par défaut. Les noms de vos
+              fichiers restent masqués.
+            </p>
+          </li>
+          <li>
+            <small>03 /</small>
+            <h3>Modifications simultanées</h3>
+            <p>
+              Retrouvez les versions concurrentes côte à côte. Comparez-les avant de choisir celle à
+              conserver.
+            </p>
+          </li>
+          <li>
+            <small>04 /</small>
+            <h3>Historique des fichiers</h3>
+            <p>Récupérez un ancien fichier ou restaurez une copie du dossier à une date précise.</p>
+          </li>
+          <li>
+            <small>05 /</small>
+            <h3>Synchronisation continue</h3>
+            <p>
+              Le service en arrière-plan surveille vos dossiers. Un fichier <code>.syncrignore</code> définit
+              les exclusions propres à chaque appareil.
+            </p>
+          </li>
+          <li>
+            <small>06 /</small>
+            <h3>Interface web et terminal</h3>
+            <p>
+              Parcourez les fichiers, mettez un dossier en pause et vérifiez l’état des transferts depuis la
+              console locale ou la ligne de commande.
+            </p>
+          </li>
+        </ul>
+        <div id="feature-map">
+          <h3>Carte des fonctionnalités</h3>
+          <p>La préversion 0.2.0 permet de tester Syncr. La feuille de route prévoit une application Community gratuite, complétée par les services payants de Pro et les outils de gestion de Business. Business inclura Pro.</p>
+          <p>Les fichiers, les clés et l’historique resteront accessibles en cas de retour à Community. <a href="https://github.com/fg1nc/syncr/blob/main/ROADMAP.md">Feuille de route détaillée ↗</a></p>
+          <label hidden>Afficher
+            <select>
+              <option value="">Tous les statuts</option>
+              <option>Préversion</option>
+              <option>Expérimental</option>
+              <option>Objectif</option>
+              <option>À l’étude</option>
+            </select>
+          </label>
+          <output aria-live="polite"></output>
+          <div class="milestone" data-status="Préversion">
+            <b>0.2.0<small>Préversion</small></b>
+            <div><strong>Synchroniser et récupérer ses fichiers</strong><p>Échange direct, stockage chiffré, mode hybride et relais auto-hébergé. Sous Windows, seuls les dossiers avec stockage sont pris en charge.</p></div>
+            <span>Community</span>
+          </div>
+          <div class="milestone" data-status="Préversion">
+            <b>0.2.0<small>Préversion</small></b>
+            <div><strong>Contrôler les changements en masse</strong><p>Examinez les suppressions suspectes avant de les approuver. Restaurez une copie du dossier à la date de votre choix.</p></div>
+            <span>Community</span>
+          </div>
+          <div class="milestone" data-status="Expérimental">
+            <b>0.2.0<small>Expérimental</small></b>
+            <div><strong>Amazon S3 et Google Drive</strong><p>Ces deux connecteurs restent à valider sur des comptes réels.</p></div>
+            <span>Community</span>
+          </div>
+          <div class="milestone" data-status="Objectif">
+            <b>1.0<small>Objectif</small></b>
+            <div><strong>Première version stable</strong><p>Valider le paquet Windows signé et la distribution autonome après quatre semaines de test pilote.</p></div>
+            <span>Community</span>
+          </div>
+          <div class="milestone" data-status="Objectif">
+            <b>1.1<small>Objectif</small></b>
+            <div><strong>Libérer de l’espace et étendre la synchronisation</strong><p>Récupérer de l’espace en toute sécurité, prendre en charge les services compatibles S3 et les échanges directs sous Windows.</p></div>
+            <span>Community</span>
+          </div>
+          <div class="milestone" data-status="Objectif">
+            <b>1.2<small>Objectif</small></b>
+            <div><strong>Relais hébergé par Syncr</strong><p>Synchroniser deux appareils sur des réseaux distincts sans administrer de relais.</p></div>
+            <span>Pro</span>
+          </div>
+          <div class="milestone" data-status="À l’étude">
+            <b>1.2<small>À l’étude</small></b>
+            <div><strong>Stockage chiffré hébergé</strong><p>La fourniture du stockage par Syncr reste à décider séparément du relais.</p></div>
+            <span>Pro</span>
+          </div>
+          <div class="milestone" data-status="À l’étude">
+            <b>1.3<small>À l’étude</small></b>
+            <div><strong>SmartSync</strong><p>Tester le téléchargement des fichiers à la demande avant de décider quelles plateformes le permettront.</p></div>
+            <span>Pro</span>
+          </div>
+          <div class="milestone" data-status="À l’étude">
+            <b>2.0<small>À l’étude</small></b>
+            <div><strong>Administrer un parc</strong><p>Valider avec des entreprises pilotes les besoins en connexion unique (SSO), rôles, règles de gestion et audit.</p></div>
+            <span>Business</span>
+          </div>
+        </div>
+        <script>
+          (() => {
+            const map = document.getElementById("feature-map");
+            const filter = map.querySelector("select");
+            const rows = [...map.querySelectorAll(".milestone")];
+            function refresh() {
+              for (const row of rows) row.hidden = !!filter.value && row.dataset.status !== filter.value;
+              const count = rows.filter(row => !row.hidden).length;
+              map.querySelector("output").textContent = count + " sur " + rows.length;
+            }
+            filter.parentElement.hidden = false;
+            filter.addEventListener("change", refresh);
+            refresh();
+          })();
+        </script>
+      </section>
+      <section class="band split" id="demarrage">
+        <div>
+          <div class="eyebrow">Démarrage</div>
+          <h2>Essayez avec un seul fichier.</h2>
+          <p>
+            Sur macOS ou Linux, préparez Git, le JDK 25 et OpenSSL. Clonez le dépôt, puis lancez le test
+            depuis sa racine. Le script crée une configuration temporaire, synchronise une note vers un second
+            dossier et restaure une copie.
+          </p>
+          <p>
+            Le résultat attendu est <strong>«&nbsp;Copie identique&nbsp;»</strong>. La phrase secrète générée
+            pour ce test reste dans le répertoire temporaire.
+          </p>
+          <p>
+            Syncr est en préversion. Utilisez des données de test et gardez une sauvegarde indépendante de vos
+            fichiers importants.
+          </p>
+          <a class="link" href="https://github.com/fg1nc/syncr/blob/main/docs/GETTING-STARTED.md"
+            >Guide complet et interface web ↗</a
+          >
+        </div>
+        <div>
+          <div class="editor">
+            <div class="bar">
+              Terminal · macOS / Linux<button type="button" aria-live="polite" hidden>Copier</button>
+            </div>
+            <pre tabindex="0"><code>git clone https://github.com/fg1nc/syncr.git
+cd syncr</code></pre>
+          </div>
+          <div class="editor">
+            <div class="bar">Essai local<button type="button" aria-live="polite" hidden>Copier</button></div>
+            <pre tabindex="0"><code>(
+set -e
+./gradlew :syncr-cli:installDist
+cli=&quot;$PWD/syncr-cli/build/install/syncr/bin/syncr&quot;
+essai=$(mktemp -d)
+export XDG_CONFIG_HOME=&quot;$essai/config&quot;
+export SYNCR_CONFIG=&quot;$XDG_CONFIG_HOME/syncr&quot;
+mkdir -p &quot;$essai/notes&quot; &quot;$essai/stockage&quot;
+echo &quot;Bonjour Syncr&quot; &gt; &quot;$essai/notes/idee.txt&quot;
+&quot;$cli&quot; inspect &quot;$essai/notes&quot;
+umask 077
+openssl rand -base64 32 &gt; &quot;$essai/phrase&quot;
+&quot;$cli&quot; init &quot;$essai/notes&quot; --backend filesystem --location &quot;$essai/stockage&quot; --passphrase-file &quot;$essai/phrase&quot;
+&quot;$cli&quot; sync --folder &quot;$essai/notes&quot; --passphrase-file &quot;$essai/phrase&quot;
+&quot;$cli&quot; verify --folder &quot;$essai/notes&quot; --passphrase-file &quot;$essai/phrase&quot;
+&quot;$cli&quot; restore --folder &quot;$essai/notes&quot; --into &quot;$essai/copie&quot; --passphrase-file &quot;$essai/phrase&quot;
+cmp &quot;$essai/notes/idee.txt&quot; &quot;$essai/copie/idee.txt&quot; &amp;&amp; echo &quot;Copie identique&quot;
+)</code></pre>
+          </div>
+        </div>
+      </section>
+      <section class="band split" id="documentation">
+        <div>
+          <div class="eyebrow">Documentation</div>
+          <h2>Les guides Syncr.</h2>
+          <p>Les guides détaillés du dépôt sont en anglais.</p>
+        </div>
+        <div>
+          <details open>
+            <summary>Comment connecter un deuxième appareil&nbsp;?</summary>
+            <p>
+              Si les deux appareils partagent le même stockage, générez une invitation sur le premier avec
+              <code>syncr share</code>. Sur le second, rejoignez le dépôt avec <code>syncr connect</code>.
+              Transmettez la phrase secrète par un autre canal.
+            </p>
+            <a class="link" href="https://github.com/fg1nc/syncr/blob/main/docs/SHARING.md"
+              >Partager un dépôt ↗</a
+            >
+          </details>
+          <details>
+            <summary>Que faire en cas de conflit&nbsp;?</summary>
+            <p>
+              Listez les conflits avec <code>syncr conflicts list</code>. Ouvrez les deux fichiers et
+              rassemblez les modifications utiles avant de résoudre le conflit.
+            </p>
+            <a class="link" href="https://github.com/fg1nc/syncr/blob/main/docs/CONFLICTS.md"
+              >Gérer les versions concurrentes ↗</a
+            >
+          </details>
+          <details>
+            <summary>Comment préparer une restauration&nbsp;?</summary>
+            <p>
+              Conservez le kit de récupération, les accès au stockage et la phrase secrète en dehors du
+              dossier. Gardez cette dernière séparée du kit. Testez la restauration dans un répertoire vide.
+            </p>
+            <a class="link" href="https://github.com/fg1nc/syncr/blob/main/docs/RECOVERY.md"
+              >Retrouver un dossier ↗</a
+            >
+          </details>
+          <details>
+            <summary>Quand utiliser un relais&nbsp;?</summary>
+            <p>
+              Un relais peut transporter les échanges lorsque les deux appareils sont connectés mais ne
+              parviennent pas à établir une liaison directe. Il ne remplace pas un stockage pour les appareils
+              hors ligne.
+            </p>
+            <a class="link" href="https://github.com/fg1nc/syncr/blob/main/docs/RELAY-OPERATOR.md"
+              >Exploiter un relais ↗</a
+            >
+          </details>
+          <details>
+            <summary>Que voit l’hébergeur&nbsp;?</summary>
+            <p>
+              Le stockage reçoit des objets chiffrés de taille fixe. Le nombre d’objets et les moments où vous
+              les transférez peuvent toutefois révéler une partie de votre activité.
+            </p>
+            <a class="link" href="https://github.com/fg1nc/syncr/blob/main/docs/SECURITY.md"
+              >Modèle de confiance et limites ↗</a
+            >
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a href="#haut">Syncr ↑</a
+      ><a href="https://github.com/fg1nc/syncr/blob/main/docs/DISTRIBUTION.md">Installation</a
+      ><a href="https://github.com/fg1nc/syncr/blob/main/ROADMAP.md">Feuille de route</a>
+    </footer>
+    <script src="./site.js"></script>
+  </body>
+</html>
