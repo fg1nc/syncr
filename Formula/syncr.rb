@@ -3,7 +3,7 @@ class Syncr < Formula
   homepage "https://github.com/fg1nc/syncr"
   url "https://github.com/fg1nc/syncr/releases/download/v0.3.0/syncr-0.3.0-macos-aarch64-native.tar.gz"
   version "0.3.0"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  sha256 "4047660b270beada3d747c092df47262f402c4fc386973aa3697101c8a334998"
   license "Apache-2.0"
   depends_on arch: :arm64
   depends_on :macos
