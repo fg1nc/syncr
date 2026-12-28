@@ -797,6 +797,8 @@ Anyone can implement the protocol. The distributed relay binary has separate
 
 ## ADR-094 — The modules are published as libraries on Maven Central
 
+Superseded by ADR-095 for the place. Maven Central keeps version 0.4.0.
+
 Other programs, separate services and storage providers need the engine without a copy of this
 repository. Each release publishes its modules under `io.fginc.syncr`, except the command line
 and the web interface, which are programs.
@@ -812,3 +814,16 @@ SPI keeps its own major version.
 | One small library with a stable interface first | Nobody uses it yet, so its shape would be a guess |
 
 A version on Maven Central stays there for good, so the libraries are the last step of a release.
+
+## ADR-095 — The libraries are attached to GitHub releases
+
+Supersedes ADR-094 for the place where the libraries are published. The modules and the absence of
+a compatibility promise stay the same.
+
+The projects that use the libraries today are our own. Maven Central asked for an account, a token
+to renew, a signing key and a registered namespace, and nothing published there can be corrected.
+A release already has a signed manifest and needs none of these. Gradle reads the JARs and their
+dependencies from it without an account.
+
+The cost is a longer repository declaration, and no direct support for Maven. If other projects
+come to depend on the libraries, Maven Central can be used again under the same names.

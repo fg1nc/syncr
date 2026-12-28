@@ -1,13 +1,31 @@
 # Using Syncr in a Java project
 
-The parts of Syncr are libraries on Maven Central, from version 0.4.0. They need Java 25.
+The parts of Syncr are libraries, attached to each [release](https://github.com/fg1nc/syncr/releases)
+from version 0.4.1. They need Java 25. Gradle takes them from there, without an account:
 
 ```kotlin
+repositories {
+    exclusiveContent {
+        forRepository {
+            ivy {
+                url = uri("https://github.com/fg1nc/syncr/releases/download")
+                patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
+                metadataSources { gradleMetadata() }
+            }
+        }
+        filter { includeGroup("io.fginc.syncr") }
+    }
+    mavenCentral()
+}
+
 dependencies {
-    implementation("io.fginc.syncr:syncr-engine:0.4.0")
-    runtimeOnly("io.fginc.syncr:syncr-storage-sftp:0.4.0")
+    implementation("io.fginc.syncr:syncr-engine:0.4.1")
+    runtimeOnly("io.fginc.syncr:syncr-storage-sftp:0.4.1")
 }
 ```
+
+The `.module` file beside each JAR names its dependencies. Gradle reads it, Maven does not: there,
+install the JARs yourself and declare what they need. Maven Central has version 0.4.0 only.
 
 **Before 1.0 any version may change these interfaces.** They were written for the application.
 Pin an exact version, use the same one for every module, and read the release notes before

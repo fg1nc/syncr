@@ -63,13 +63,9 @@ tasks.register<Sync>("assembleRelease") {
     into(layout.buildDirectory.dir("releases"))
 }
 
-// The modules that apply syncr.library, laid out as a Maven repository in build/maven.
-val stageLibraries = tasks.register("stageLibraries") {
+// The modules that apply syncr.library add their JAR and its metadata.
+tasks.register<Sync>("stageLibraries") {
     group = "distribution"
-    description = "Collect the libraries for Maven Central in build/maven."
-}
-subprojects {
-    plugins.withId("maven-publish") {
-        stageLibraries.configure { dependsOn(tasks.named("publishAllPublicationsToStagingRepository")) }
-    }
+    description = "Collect the libraries of a release in build/libraries."
+    into(layout.buildDirectory.dir("libraries"))
 }
