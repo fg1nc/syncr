@@ -310,7 +310,7 @@ A repository administrator sets it up once:
    gpg --quick-gen-key "syncr releases" rsa4096 sign 5y
    gpg --keyserver keyserver.ubuntu.com --send-keys FINGERPRINT
    ```
-4. Create the GitHub environment `maven-central`, limited to tags matching `v*`, and store the
+4. In the GitHub environment `maven-central`, which only tags matching `v*` may use, store the
    four secrets there. Each command asks for its value, except the key, which it reads from GnuPG.
 
    ```sh
