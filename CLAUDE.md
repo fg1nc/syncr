@@ -24,8 +24,7 @@ The cheaper route for a whole flow: release launchers with their own runtime, no
 `~/.local`; two devices are two `XDG_CONFIG_HOME` directories.
 
 ```sh
-./gradlew installLocal -Psyncr.bin=/tmp/gs/bin -Psyncr.home=/tmp/gs/home \
-  -Psyncr.relay.bin=/tmp/gs/bin -Psyncr.relay.home=/tmp/gs/relay
+./gradlew installLocal -Psyncr.bin=/tmp/gs/bin -Psyncr.home=/tmp/gs/home
 ```
 
 Clean up with `syncr daemon stop`, `syncr peer remove --folder <path>`,

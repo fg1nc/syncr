@@ -30,9 +30,6 @@ include("syncr-ui")
 include("syncr-cli")
 include("syncr-testkit")
 
-// The relay service has its own license and release. The application builds and passes its tests without it.
-if (file("syncr-relay").isDirectory) include("syncr-relay")
-
 // Throwaway probes for SYN-004; they never ship and may be deleted after M0.
 include("spikes:probes")
 
