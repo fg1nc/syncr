@@ -205,16 +205,14 @@ because it needs GraalVM. Individual packaging and persistent install tasks rema
 
 | When | What runs | Where |
 | --- | --- | --- |
-| Pull request | **build** on Linux | Self-hosted while the repository is private, GitHub-hosted Ubuntu 24.04 once it is public |
+| Pull request | **build** on Linux | GitHub-hosted Ubuntu 24.04 |
 | Merge queue | **build** on Linux, which only compiles the code and the tests | Same as pull requests |
 | Push to `main` | **build** on Linux. On `main`, of several waiting merges only the last one is built | Same as pull requests |
-| Every night, on `main` | **Nightly**: **build** on the three systems, reproducible archives, **distributions** | Self-hosted while the repository is private, GitHub-hosted once it is public |
+| Every night, on `main` | **Nightly**: **build** on the three systems, reproducible archives, **distributions** | GitHub-hosted |
 | Tag `vX.Y.Z` | **Release** | GitHub-hosted by default, self-hosted only for configured Windows signing |
 
-A machine of the maintainers starts the night at 23:00 Paris time, because GitHub delivers its own
-schedules hours late. If that machine is off there is no night. To start one by
-hand: `gh workflow run nightly.yml --ref main`. A failed night opens an issue labelled `nightly`, or
-comments on the open one. A job that times out counts as a failure; a night cancelled by hand does not.
+Maintainers can start the nightly checks with `gh workflow run nightly.yml --ref main`.
+A failed run opens or updates an issue labelled `nightly`.
 
 The merge queue does not run the tests: they passed on the pull request and run again on `main` after
 the merge. Two pull requests that compile together but break each other therefore show up on `main`.
@@ -226,20 +224,8 @@ back the full build, and `main` always gets it. The rule is in `tools/docs_only.
 
 ### Choosing runners
 
-Pull requests, the merge queue, pushes to `main` and the night use self-hosted runners.
-They serve a private repository only: once it is public, all of these move to fresh GitHub-hosted
-machines, and the desktop tests that need our own machines are skipped. See [CI trust boundaries](CI-TRUST.md).
-If a machine is offline its jobs wait. There is no automatic switch to paid runners.
-
-Manual runs of **build** and **distributions** follow the same rule. In a private repository set `hosted` to `linux`, `macos`, `windows` or `all` for one run. The whole matrix
-still runs. Only jobs for the selected platforms use GitHub-hosted machines,
-including the Linux reproducibility check and the macOS native build when selected.
-Hosted jobs have a 60-minute limit each.
-
-```sh
-gh workflow run build.yml --ref main -f hosted=windows
-gh workflow run distributions.yml --ref main -f hosted=macos
-```
+Public pull requests, merge queue checks and builds on `main` use GitHub-hosted runners.
+See [CI trust boundaries](CI-TRUST.md) for permission and signing requirements.
 
 For **all seven archives** from one revision, run the **distributions** workflow
 manually with `publish` enabled. This keeps the three platform ZIPs,

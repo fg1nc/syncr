@@ -56,23 +56,21 @@ syncr repo kit --folder ~/Documents/notes --into ~/Dropbox/notes-kit.properties
 ```
 
 ```text
-wrote ~/Dropbox/notes-kit.properties for repository z26vdnowy4glqmo3utb7ymbpua; keep the passphrase elsewhere
+wrote ~/Dropbox/notes-kit.properties for repository b664vf45okp7dsohj3o7oixlze; keep the passphrase elsewhere
 ```
 
 ```text
 #syncr root configuration; no secrets live here
-#Sat Sep 19 16:55:20 CEST 2026
 B=1048576
 formatVersion=1
-provider.root=/Volumes/backup/syncr/z26vdnowy4glqmo3utb7ymbpua
+provider.root=/Volumes/backup/syncr/b664vf45okp7dsohj3o7oixlze
 providerId=filesystem
-repoId=z26vdnowy4glqmo3utb7ymbpua
+repoId=b664vf45okp7dsohj3o7oixlze
 ```
 
-Because it holds nothing secret, it can live anywhere you will still have after
-the machine is gone — another cloud folder, a note, a printout. The passphrase
-belongs somewhere else entirely; a kit and a passphrase in the same place is one
-compromise, not two.
+The kit contains repository metadata and storage paths. Keep a private copy
+that you can access if you lose the machine. Store the passphrase separately.
+Use your own generated kit. The identifiers above are placeholders.
 
 Keep a separate copy of your `.syncrignore` with it. Restore the rules before
 rebuilding, since the rebuild itself can publish local changes. Preview eligible
@@ -103,7 +101,7 @@ It stops when this device knows of a change it does not have:
 
 ```text
 nothing restored: this device cannot give back the latest state of the folder
-  ! commit 7 of device y657ne not available yet: data it refers to is missing from the storage or damaged
+  ! commit 7 of device qenz4v not available yet: data it refers to is missing from the storage or damaged
 Run the restore again when what is missing is available.
 To restore what this device has without it, allow an incomplete restore (--allow-incomplete).
 ```
@@ -126,8 +124,8 @@ syncr restore --folder ~/Documents/notes --into /tmp/notes-old --allow-incomplet
 
 ```text
 restored 12 files and 2 directories, 48211 bytes, into /tmp/notes-old
-  ! this is not the latest state; it goes up to commit 6 of device y657ne, commit 3 of device yqduk7
-  ! commit 7 of device y657ne not available yet: data it refers to is missing from the storage or damaged
+  ! this is not the latest state; it goes up to commit 6 of device qenz4v, commit 3 of device xqfxsa
+  ! commit 7 of device qenz4v not available yet: data it refers to is missing from the storage or damaged
 ```
 
 This also works without the storage for a folder that syncs device to device as
@@ -152,7 +150,7 @@ syncr repo rebuild ~/Documents/notes \
 ```
 
 ```text
-rebuilt ~/Documents/notes as actor yoh45g3r4si6zoirm3piluh4ya: 4 commits indexed,
+rebuilt ~/Documents/notes as actor r3ujoejtbqom6onc4znnck55pu: 4 commits indexed,
 0 paths adopted, 1 installed, 0 deleted, 0 kept local; NOTHING_TO_PUBLISH
 ```
 
@@ -186,8 +184,7 @@ whenever it has indexed 50 commits beyond the best one on the store, and
 - **Anything never published.** A rebuild recovers what reached the storage
   location. For a folder that also syncs peer to peer, `syncr status` reports
   what the server is still owed, and that number is exactly what a rebuild would
-  lose; see the retention boundary in the [README](../README.md#recovery), since
-  what was captured while only a peer was reachable was never on the server.
+  lose. If a peer still has a copy, recover those edits from that peer.
 
   That figure comes from the daemon, so it needs one running
   (`syncr daemon start`) — without it `status` only says there is no daemon. It
@@ -222,33 +219,33 @@ syncr history notes.txt --folder ~/Documents/notes \
 
 ```text
 notes.txt: 4 versions
-  nvrdrsbsheweo6osgrzwypjnum  11 bytes   by y657ne #1 2026-09-19T12:37:28.705Z
-  3vmv7cyguveycqwtvzwandrzsm  30 bytes   by y657ne #2 2026-09-19T12:38:32.396Z  after nvrdrsbsheweo6osgrzwypjnum
-  p43iprfn7n46dc33zkccl6pyxu  30 bytes   by yqduk7 #1 2026-09-19T12:38:32.400Z  after nvrdrsbsheweo6osgrzwypjnum
-* akmpodkxrp2w7chsb7xu4yvowm  30 bytes   by yqduk7 #2 2026-09-19T12:38:32.400Z  after p43iprfn7n46dc33zkccl6pyxu,3vmv7cyguveycqwtvzwandrzsm
+  kuzjlzfyjc7opaodbiginjnxge  11 bytes   by qenz4v #1 2026-09-19T12:37:28.705Z
+  7uh6mlgsbzushrzx5pen34b6r4  30 bytes   by qenz4v #2 2026-09-19T12:38:32.396Z  after kuzjlzfyjc7opaodbiginjnxge
+  ya5ixd5zpglesiezjbhet4pl4q  30 bytes   by xqfxsa #1 2026-09-19T12:38:32.400Z  after kuzjlzfyjc7opaodbiginjnxge
+* d7tqbpb4w2ef5m354vqp6klfyy  30 bytes   by xqfxsa #2 2026-09-19T12:38:32.400Z  after ya5ixd5zpglesiezjbhet4pl4q,7uh6mlgsbzushrzx5pen34b6r4
 * at the path, + another current version; restore with: syncr restore <path> --version <id> [--into <dir>]
 ```
 
 Take one back beside the current file rather than over it:
 
 ```sh
-syncr restore notes.txt --version nvrdrsbsheweo6osgrzwypjnum --into /tmp/old \
+syncr restore notes.txt --version kuzjlzfyjc7opaodbiginjnxge --into /tmp/old \
   --folder ~/Documents/notes --passphrase-file ~/.config/syncr/notes.pass
 ```
 
 ```text
-extracting: nvrdrsbsheweo6osgrzwypjnum (11 bytes) would be written to /tmp/old/notes.txt; history untouched
-restored nvrdrsbsheweo6osgrzwypjnum to /tmp/old/notes.txt
+extracting: kuzjlzfyjc7opaodbiginjnxge (11 bytes) would be written to /tmp/old/notes.txt; history untouched
+restored kuzjlzfyjc7opaodbiginjnxge to /tmp/old/notes.txt
 ```
 
 Without `--into` it is written at the path, and syncr says what that means
 before doing it:
 
 ```text
-restoring: nvrdrsbsheweo6osgrzwypjnum (11 bytes) would replace the current version
-akmpodkxrp2w7chsb7xu4yvowm at ~/Documents/notes/notes.txt and be published as a new version
-restored nvrdrsbsheweo6osgrzwypjnum to ~/Documents/notes/notes.txt and published it as
-version loacbwtzjvvt5rziszvs43duh4
+restoring: kuzjlzfyjc7opaodbiginjnxge (11 bytes) would replace the current version
+d7tqbpb4w2ef5m354vqp6klfyy at ~/Documents/notes/notes.txt and be published as a new version
+restored kuzjlzfyjc7opaodbiginjnxge to ~/Documents/notes/notes.txt and published it as
+version clklwpnfpbmwh4t7aew3h6nekm
 ```
 
 It is an ordinary edit whose content happens to be old. Nothing in the history
@@ -256,8 +253,8 @@ is removed either way. `--dry-run` says the same sentence and stops, under
 `plan:` rather than `restoring:`, so a transcript shows which one happened:
 
 ```text
-plan: nvrdrsbsheweo6osgrzwypjnum (11 bytes) would replace the current version
-akmpodkxrp2w7chsb7xu4yvowm at ~/Documents/notes/notes.txt and be published as a new version
+plan: kuzjlzfyjc7opaodbiginjnxge (11 bytes) would replace the current version
+d7tqbpb4w2ef5m354vqp6klfyy at ~/Documents/notes/notes.txt and be published as a new version
 ```
 
 ## Damage on the store, not on disk
@@ -288,13 +285,13 @@ Retirement is not a delete button; it is an epoch change. Run it from a device
 you still have:
 
 ```sh
-syncr repo retire yqduk7dzspcbq4zcwuwl7jypii --folder ~/Documents/notes \
+syncr repo retire xqfxsackg7qrhqzrncegr4r7mq --folder ~/Documents/notes \
   --passphrase-file ~/.config/syncr/notes.pass \
   --new-passphrase-file ~/.config/syncr/notes.newpass
 ```
 
 ```text
-repository moved to epoch 2; retired yqduk7dzspcbq4zcwuwl7jypii; 1 members retained
+repository moved to epoch 2; retired xqfxsackg7qrhqzrncegr4r7mq; 1 members retained
 registered ~/.config/syncr/notes.newpass as the passphrase file of ~/Documents/notes
 on every other device you keep: syncr repo passphrase --folder <folder> --passphrase-file <new>
 on a retired device you want back: syncr repo rebuild <folder> --force (its files stay)
@@ -304,9 +301,9 @@ on a retired device you want back: syncr repo rebuild <folder> --force (its file
 accepted history ends:
 
 ```text
-repository z26vdnowy4glqmo3utb7ymbpua is in epoch 2
-y657nevhdm3lwrklb4svqr3g3i  this device, 4 commits, last published in epoch 1
-yqduk7dzspcbq4zcwuwl7jypii  retired in epoch 2, history accepted up to 6, 6 commits, last published in epoch 1
+repository b664vf45okp7dsohj3o7oixlze is in epoch 2
+qenz4vrt5nrbib6gq26xuej35u  this device, 4 commits, last published in epoch 1
+xqfxsackg7qrhqzrncegr4r7mq  retired in epoch 2, history accepted up to 6, 6 commits, last published in epoch 1
 ```
 
 The retired device stops immediately, with the reason:
@@ -341,4 +338,4 @@ The [SYN-031 review](security/SYN-031.md) found that the storage contract cannot
 prove a complete client roster or that every client is quiet, so no timeout and
 no set of acknowledgments makes automatic deletion safe. Reclaiming space is a
 deliberate re-creation instead — `syncr repo recreate`, in the
-[README](../README.md#re-creation-and-migration).
+[migration guide](https://github.com/fg1nc/syncr/blob/main/docs/MIGRATION.md#re-creation-and-migration).

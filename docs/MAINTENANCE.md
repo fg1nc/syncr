@@ -99,7 +99,7 @@ The [SYN-031 review](security/SYN-031.md) is why: a listing cannot prove a
 complete client roster or that every client is quiet, so no timeout and no set
 of acknowledgments makes deleting safe. To actually reclaim space, re-create
 the repository — `syncr repo recreate`, in the
-[README](../README.md#re-creation-and-migration).
+[migration guide](MIGRATION.md#re-creation-and-migration).
 
 Until you do, the store keeps every version. Measured, that is about 3 MiB per
 commit at the default object size, whatever the edit weighed: see
@@ -227,28 +227,16 @@ repository that holds the current files and none of the history.
 
 ### What to send, and what to take out
 
-A useful report is: the version (`syncr --version`), what you did, what you
-expected, `syncr status --json`, the tail of the daemon log, and
-`syncr inspect <folder>` if it is about which files sync.
+Start with the Syncr version, operating system, storage type, steps to reproduce,
+expected result and observed error category. Use **Share a redacted diagnosis**
+when available. Read the resulting text before sharing it.
 
-Before sending, know what is in those:
-
-- **Passphrases are not.** They are never logged and never written to the
-  registry; `syncr daemon list` and `roots.properties` hold the *path* of a
-  passphrase file, not its contents. Nor are they ever command-line arguments —
-  that is what `--passphrase-file` is for, since arguments are visible to every
-  process on the machine.
-- **Paths, file names and folder names are.** The log names roots; `inspect`
-  and conflict output name files.
-- **The repository id and actor ids are.** They identify the repository and the
-  devices, not their contents, and they are what makes a report about the right
-  thing. They are not secrets — the recovery kit holds the repository id and
-  says so — but they are yours to share or not.
-- **Backend locations are**: an SFTP host and path, a WebDAV URL.
-
-So redact by replacing, not by deleting: keep one consistent fake name per real
-one, or the report stops making sense. Paths and repository ids matter far more
-to whoever reads it than the file names do.
+Keep raw logs, `syncr status --json` and `syncr inspect` output local.
+If a short excerpt is necessary, replace each real name with a consistent
+placeholder such as `device-a`, `folder-b` or `storage.example.org`.
+Remove file paths, account names, network addresses, repository and actor IDs,
+URL parameters, timestamps that identify activity and screenshots of personal data.
+Never attach a recovery kit, credential file, invitation, key or passphrase.
 
 ## What it costs
 

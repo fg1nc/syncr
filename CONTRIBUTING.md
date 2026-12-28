@@ -27,6 +27,24 @@ GitHub tests the PR with the latest `main` and any changes ahead of it in the qu
 It squashes the PR automatically when that build passes. If GitHub removes the PR
 from the queue, check the reason on the PR timeline, fix the problem and queue it again.
 
+## Public documentation
+
+Use the [documentation index](docs/README.md) to find the source of a guide.
+Keep examples in one place and link to them. Record historical measurements
+with their test conditions and distinguish proposed features from shipped ones.
+
+Before pushing a branch, inspect the entire diff, including comments, URL parameters,
+link targets, generated reports and screenshots. Public branches and pull requests
+are visible before review. Excluding a file from the documentation build does not hide it.
+
+- Use fictional devices, reserved example domains and disposable fixtures.
+- Keep private plans, account identifiers, customer data, machine names, production
+  addresses, invite links, recovery kits and credentials out of the repository.
+- Share the minimum reproducible example. See [redacting a report](docs/MAINTENANCE.md#what-to-send-and-what-to-take-out).
+- If a credential was published, revoke or rotate it immediately. Deleting a line
+  leaves earlier commits, logs and downloaded copies intact.
+
 ## Reporting a vulnerability
 
-Until the M9 vulnerability-reporting channel exists, report security issues privately to the repository owner rather than in a public issue.
+Report security issues privately to the repository owner. Avoid posting sensitive
+details in public issues, pull requests or workflow logs.

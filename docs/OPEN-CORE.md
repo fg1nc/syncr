@@ -1,43 +1,16 @@
-# Community, Pro and Business
+# Community and optional services
 
-Syncr is one application for everyone. An offer adds services around it and
-never removes a Community feature. The application is open source.
+The Apache-licensed client includes local encryption, key management, synchronization,
+history, [conflict handling](CONFLICTS.md), [bulk review](BULK-REVIEW.md),
+[dated restore](SNAPSHOT-RESTORE.md) and [recovery](RECOVERY.md). Storage providers
+can charge for their services. See [supported storage](STORAGE-PLUGINS.md).
 
-## What each offer includes
+A [relay](RELAY-OPERATOR.md) connects two online devices. It cannot provide an offline
+backup. Its operator can observe connection metadata. The first pairing currently
+requires a direct connection.
 
-| Offer | Includes | Status |
-| --- | --- | --- |
-| **Community**, free | The whole application: sync, encryption, key management, conflicts, integrity checks, history, dated restore, clean-client recovery and migration. The [review of bulk changes](BULK-REVIEW.md) and [folder copy as of a date](SNAPSHOT-RESTORE.md). Every storage provider, CLI, daemon, desktop clients, peer and hybrid modes. A free relay to host yourself, whose source is closed | Pre-release |
-| **Pro**, paid | Community plus a relay operated by Syncr. Hosted encrypted storage and SmartSync are candidates, each with its own decision | Planned to open with V1.2 |
-| **Business**, paid | Pro plus team administration: SSO, roles, fleet policy and audit | Planned for V2.0, after pilot companies confirm the needs |
-
-The first intended customers are freelancers and small teams who want
-encrypted sync without running a server. Prices are undecided.
-
-App versions and offers are separate. Community improves with every version.
-Pro opens on a given version and stays the same application.
-
-Check [desktop support](DESKTOP-READINESS.md) and
-[storage compatibility](STORAGE-PLUGINS.md) for available features. Windows
-currently supports storage-backed folders only. A provider can still require
-an account and charge for storage.
-
-## Why services come first
-
-Access to a hosted service is checked on the server, so the application needs
-no license check. SmartSync would be paid code inside the application. It
-needs a private module and offline entitlements, so it comes after the
-hosted services and only if its prototype succeeds.
-
-The relay is live-only. Both devices must be online together, it stores
-nothing, and today the first pairing needs a direct connection. See
-[what a relay does not do](RELAY-OPERATOR.md#what-a-relay-does-not-do). The
-Pro scope therefore starts with a decision on hosted storage. The operator of
-a relay or store cannot read file contents but can observe connection
-metadata. Say so to customers.
-
-A public plugin SDK, MultiCloud and Automation wait for demand. Automation
-stays free if built.
+The [roadmap](../ROADMAP.md) describes optional hosted services and team features.
+The following guarantees are design requirements for any future subscription.
 
 ## Failure and exit guarantees
 
@@ -68,11 +41,4 @@ the reasons. Apache-2.0 also lets others sell the application, subject to its te
 [NOTICE](../NOTICE) and the [contribution terms](../CONTRIBUTING.md). Review third-party licenses and
 branding separately.
 
-Keep the relay, service operations, billing, customer records and any paid module in
-separate private projects. Build and sign each product separately. Never
-bundle a proprietary binary into a Community distribution or assume
-eligibility for free signing. No pricing, provider enrollment or trademark
-policy is decided here.
-
-See the [plugin proposal](PLUGIN-ARCHITECTURE.md)
-and [release plan](../ROADMAP.md).
+See the [plugin proposal](PLUGIN-ARCHITECTURE.md) for extension boundaries.
