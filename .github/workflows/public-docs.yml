@@ -1,0 +1,100 @@
+name: Public documentation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'build_public_docs.py', '.github/workflows/public-docs.yml']
+  pull_request:
+    paths: ['docs/**', 'build_public_docs.py', '.github/workflows/public-docs.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install mkdocs-material==9.6.14
+          python build_public_docs.py
+          test -s public-docs/index.html
+          test -s public-docs/search/search_index.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: docs
+          path: public-docs/
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: cloudflare-docs
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: docs
+          path: public-docs
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save wrangler@4.59.2
+      - name: Publish guides and attach domain
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: fg1nc-syncr-docs
+          DOMAIN: docs.getsyncr.io
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing account ID}" "${CLOUDFLARE_API_TOKEN:?Missing Pages token}"
+          if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[[:xdigit:]]{32}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be the 32-character account ID"
+            exit 1
+          fi
+          if [[ "$CLOUDFLARE_API_TOKEN" =~ [[:space:]] ]]; then
+            echo "::error::Remove whitespace from CLOUDFLARE_API_TOKEN"
+            exit 1
+          fi
+          base="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          api() {
+            local operation=$1 output=$2 status codes
+            shift 2
+            status=$(curl -sS -o "$output" -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' "$@")
+            if [[ "$status" != 2?? ]] || ! jq -e '.success == true' "$output" >/dev/null; then
+              codes=$(jq -r '[.. | objects | .code? | numbers] | unique | join(",")' "$output" 2>/dev/null || true)
+              echo "::error::Cloudflare $operation failed (HTTP $status, codes ${codes:-unknown})"
+              exit 1
+            fi
+          }
+          # List first so a failed lookup cannot be mistaken for an absent project.
+          page=1
+          while true; do
+            api list projects.json "$base?page=$page&per_page=10"
+            jq -e '.result | type == "array"' projects.json >/dev/null
+            if jq -e --arg name "$PROJECT" '.result[] | select(.name == $name)' projects.json >/dev/null; then
+              break
+            fi
+            if jq -e --argjson page "$page" 'if .result_info.total_pages != null then $page >= .result_info.total_pages else (.result | length) < 10 end' projects.json >/dev/null; then
+              api create created.json -d "$(jq -nc --arg name "$PROJECT" '{name:$name,production_branch:"main"}')" "$base"
+              break
+            fi
+            page=$((page+1))
+          done
+          api lookup project.json "$base/$PROJECT"
+          jq -e '.success and .result.production_branch == "main" and (.result.source == null)' project.json >/dev/null
+          ./node_modules/.bin/wrangler pages deploy public-docs --project-name "$PROJECT" --branch main --commit-hash "$GITHUB_SHA"
+          if ! jq -e --arg domain "$DOMAIN" '(.result.domains // []) | index($domain) != null' project.json >/dev/null; then
+            api attach domain.json -d "$(jq -nc --arg name "$DOMAIN" '{name:$name}')" "$base/$PROJECT/domains"
+          fi
+          target=$(jq -er '.result.subdomain' project.json)
+          echo "Gandi DNS for $DOMAIN — docs 10800 IN CNAME $target." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,72 @@
+{
+  "devices": {
+    "first": "8947cbcc2011527289aeb3afd80e74dcc135a191c1371222b644c92e7f998859",
+    "repository": "50a07e9e3688cdfdfccefde6db1b977a",
+    "second": "f4bec0b166e62e8d31e650fb7da055d0f5e58bfc7ac1c0764fa197f2f2e65ce6"
+  },
+  "directRefusal": "UNREACHABLE",
+  "image": "eclipse-temurin:25-jdk",
+  "metrics": {
+    "syncr_relay_binds_total": 2,
+    "syncr_relay_bytes_in_total": 14792564,
+    "syncr_relay_bytes_out_total": 14792564,
+    "syncr_relay_channels_accepted_total": 2,
+    "syncr_relay_channels_active": 2,
+    "syncr_relay_channels_expired_total{state=\"pending\"}": 0,
+    "syncr_relay_channels_expired_total{state=\"streaming\"}": 0,
+    "syncr_relay_registrations_total": 2,
+    "syncr_relay_rejected_total": 0,
+    "syncr_relay_routes_active": 1
+  },
+  "relay": {
+    "issuer": "MCowBQYDK2VwAyEAbVGM93y3fLyLCirOAvlnNChuzcw5rumLz1vcxCUTsEQ=",
+    "keyId": "59325a451ffcae39921c77eb468e7817",
+    "reachable": {
+      "syncr-nat-first": "172.26.0.2:45702",
+      "syncr-nat-second": "172.27.0.3:45702"
+    }
+  },
+  "relayLog": [
+    "syncr-relay listening on /0.0.0.0:45702"
+  ],
+  "relayVersion": "syncr-relay 0.1.0",
+  "scenarios": [
+    {
+      "digest": "84c584335daa09445d2537535ff0e9c32d4089ee46e378a92ab2c9a38a079646",
+      "fileCount": 3,
+      "files": [
+        "from-first/blob.bin",
+        "from-first/first.txt",
+        "from-second/second.txt"
+      ],
+      "label": "relay-only"
+    },
+    {
+      "digest": "135c596c7c1c778889eb4cee1a86b6a464ee274d7136a69e4256a9ade468a8ed",
+      "fileCount": 3,
+      "files": [
+        "from-first/first.txt",
+        "from-second/second.txt",
+        "nested/added.txt"
+      ],
+      "label": "relay-incremental"
+    }
+  ],
+  "statusRelayed": {
+    "first": "/work/folder  [connected via relay] peer f4bec0b166e62e8d31e650fb7da055d0f5e58bfc7ac1c0764fa197f2f2e65ce6\n  address: not configured\n  local recorded: 0, peer retained: 2, peer indexed: 2\n  application: 2 applied, 0 pending (0 paths), pending transfers: 0",
+    "second": "/work/folder  [connected via relay] peer 8947cbcc2011527289aeb3afd80e74dcc135a191c1371222b644c92e7f998859\n  address: 172.25.0.2:45701\n  local recorded: 0, peer retained: 2, peer indexed: 2\n  application: 0 applied, 2 pending (0 paths), pending transfers: 0"
+  },
+  "syncrVersion": "syncr 0.1.0 [jvm]",
+  "topology": {
+    "first": {
+      "netA": "172.26.0.3"
+    },
+    "relay": {
+      "netA": "172.26.0.2",
+      "netB": "172.27.0.3"
+    },
+    "second": {
+      "netB": "172.27.0.2"
+    }
+  }
+}

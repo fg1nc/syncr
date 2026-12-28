@@ -1,0 +1,313 @@
+{
+  "utc": "2026-09-15T06:58:32.967465+00:00",
+  "source_commit": "7b1990d790aa65c8be978b7466373493656393d3",
+  "source_dirty": false,
+  "os": "Darwin",
+  "architecture": "arm64",
+  "fixture_exit": 0,
+  "live": [],
+  "cli_tests": {
+    "tests": 67,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "matrix": {
+    "dropbox": {
+      "passed": [
+        "AUTH",
+        "CORRUPTION",
+        "DELAYED_LISTING",
+        "FORBIDDEN",
+        "PARTITION",
+        "QUOTA",
+        "THROTTLE",
+        "UNKNOWN_WRITE"
+      ],
+      "missing": []
+    },
+    "filesystem": {
+      "passed": [
+        "AUTH",
+        "CORRUPTION",
+        "DELAYED_LISTING",
+        "FORBIDDEN",
+        "PARTITION",
+        "QUOTA",
+        "THROTTLE",
+        "UNKNOWN_WRITE"
+      ],
+      "missing": []
+    },
+    "ftp": {
+      "passed": [
+        "AUTH",
+        "CORRUPTION",
+        "DELAYED_LISTING",
+        "FORBIDDEN",
+        "PARTITION",
+        "QUOTA",
+        "THROTTLE",
+        "UNKNOWN_WRITE"
+      ],
+      "missing": []
+    },
+    "ftps": {
+      "passed": [
+        "AUTH",
+        "CORRUPTION",
+        "DELAYED_LISTING",
+        "FORBIDDEN",
+        "PARTITION",
+        "QUOTA",
+        "THROTTLE",
+        "UNKNOWN_WRITE"
+      ],
+      "missing": []
+    },
+    "sftp": {
+      "passed": [
+        "AUTH",
+        "CORRUPTION",
+        "DELAYED_LISTING",
+        "FORBIDDEN",
+        "PARTITION",
+        "QUOTA",
+        "THROTTLE",
+        "UNKNOWN_WRITE"
+      ],
+      "missing": []
+    },
+    "webdav": {
+      "passed": [
+        "AUTH",
+        "CORRUPTION",
+        "DELAYED_LISTING",
+        "FORBIDDEN",
+        "PARTITION",
+        "QUOTA",
+        "THROTTLE",
+        "UNKNOWN_WRITE"
+      ],
+      "missing": []
+    }
+  },
+  "missing_matrix_cases": {},
+  "local_smoke": [
+    {
+      "family": "filesystem",
+      "environment": "local-filesystem",
+      "cases": 8
+    },
+    {
+      "family": "ftp",
+      "environment": "embedded-protocol-server",
+      "cases": 8
+    },
+    {
+      "family": "ftps",
+      "environment": "embedded-protocol-server",
+      "cases": 8
+    },
+    {
+      "family": "sftp",
+      "environment": "embedded-protocol-server",
+      "cases": 8
+    },
+    {
+      "family": "webdav",
+      "environment": "embedded-protocol-server",
+      "cases": 8
+    }
+  ],
+  "missing_live_families": [
+    "dropbox"
+  ],
+  "release_gate": "blocked",
+  "source_base_commit": "5d058a2a458010d7bd3ec0be762c2d21fd712bc0",
+  "source_revision_note": "source_commit identifies the tested implementation before the final documentation-only evidence update.",
+  "validation_scope": "Final SYN-024 implementation including CI portability, coherent remote-startup tests and shared memory fixture synchronization. No independent external-service smoke was rerun in this validation.",
+  "runner_exit": 1,
+  "java_runtime": "Eclipse Adoptium 25.0.4+7-LTS",
+  "full_build": {
+    "command": "./gradlew build",
+    "tests": 524,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "modules": {
+      "spikes/probes": {
+        "tests": 15,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-cli": {
+        "tests": 67,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-crypto": {
+        "tests": 45,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-engine": {
+        "tests": 85,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-filesystem": {
+        "tests": 39,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-format": {
+        "tests": 31,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-model": {
+        "tests": 44,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-state-h2": {
+        "tests": 16,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-storage-dropbox": {
+        "tests": 23,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-storage-ftp": {
+        "tests": 43,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-storage-local": {
+        "tests": 23,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-storage-sftp": {
+        "tests": 25,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-storage-spi": {
+        "tests": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-storage-webdav": {
+        "tests": 29,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-testkit": {
+        "tests": 31,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "syncr-ui": {
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    }
+  },
+  "python_tests": {
+    "command": "python3 -m unittest discover -s tools -p 'test_*.py' -v",
+    "tests": 15,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "release_gate_regressions": 9,
+    "cost_model_regressions": 6
+  },
+  "other_checks": {
+    "python3 tools/costmodel.py --check": 0,
+    "python3 tools/backlog.py check": 0
+  },
+  "prior_independent_service_run": {
+    "utc": "2026-09-15T06:07:43.459009+00:00",
+    "source_commit": "5d9cb0c49e23fa0f0525a438a385e81193205597",
+    "source_dirty": true,
+    "live": [
+      {
+        "index": 0,
+        "exit": 0,
+        "results": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "family": "filesystem",
+        "repository": "tib6cy2s6norvkmghuqiti5sby",
+        "service": "local filesystem"
+      },
+      {
+        "index": 1,
+        "exit": 0,
+        "results": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "family": "webdav",
+        "repository": "islcso5zzlvioxi57adobs6uwa",
+        "service": "Apache httpd 2.4 mod_dav container"
+      },
+      {
+        "index": 2,
+        "exit": 0,
+        "results": {
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "family": "webdav",
+        "repository": "agdg4ht6op6nieztylll754vk4",
+        "service": "Nextcloud 31 Apache container"
+      }
+    ],
+    "container_images": {
+      "nextcloud:31-apache": "sha256:07ec73cc816e58d6f45a162cd53ef886462c29271a23fc68d0124cec276e3767",
+      "httpd:2.4": "sha256:979c38c2228d28c2edfd45c6e27dcee1c7b4a101a5526721ae8ece454e89e99e"
+    },
+    "webdav_command_total": {
+      "tests": 74,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "independent_webdav_suite": {
+      "tests": 46,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "scope": "Earlier working tree before the extreme Retry-After/gate fixes and rebase. These passing service checks are historical evidence, not reruns against the final implementation."
+  }
+}

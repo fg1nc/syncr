@@ -1,0 +1,3 @@
+#!/bin/sh
+# Alternate spelling of the release command.
+exec "$(dirname "$0")/release" "$@"

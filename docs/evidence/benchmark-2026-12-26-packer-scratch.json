@@ -1,0 +1,180 @@
+{
+  "before": [
+    {
+      "utc": "2026-12-26T17:08:44.003199Z",
+      "source_commit": "136100c5e757a80fdf386bf581b389fbb7029c4e",
+      "source_dirty": false,
+      "os": "Mac OS X",
+      "os_version": "27.2.1",
+      "architecture": "aarch64",
+      "processors": 14,
+      "max_heap_bytes": 2147483648,
+      "java": "OpenJDK 64-Bit Server VM 25.0.4",
+      "scenarios": [
+        {
+          "scenario": "tiny-file-packing-heap",
+          "files": 2000,
+          "bytes_each": 512,
+          "source_bytes": 1024000,
+          "segment_capacity": 1048528,
+          "allocated_bytes_one_round": 2104670560,
+          "allocated_bytes_per_file": 1052335,
+          "timed_rounds": 20,
+          "timed_seconds": 0.591,
+          "gc_collections": 55,
+          "gc_millis": 40,
+          "live_heap_before_bytes": 9048160,
+          "live_heap_after_bytes": 10739480,
+          "note": "allocated is cumulative on the calling thread; gc covers the timed rounds; live heap is occupancy after a requested full collection, the last packer still reachable"
+        }
+      ]
+    },
+    {
+      "utc": "2026-12-26T17:08:48.683475Z",
+      "source_commit": "136100c5e757a80fdf386bf581b389fbb7029c4e",
+      "source_dirty": false,
+      "os": "Mac OS X",
+      "os_version": "27.2.1",
+      "architecture": "aarch64",
+      "processors": 14,
+      "max_heap_bytes": 2147483648,
+      "java": "OpenJDK 64-Bit Server VM 25.0.4",
+      "scenarios": [
+        {
+          "scenario": "tiny-file-packing-heap",
+          "files": 2000,
+          "bytes_each": 512,
+          "source_bytes": 1024000,
+          "segment_capacity": 1048528,
+          "allocated_bytes_one_round": 2104670560,
+          "allocated_bytes_per_file": 1052335,
+          "timed_rounds": 20,
+          "timed_seconds": 0.597,
+          "gc_collections": 54,
+          "gc_millis": 39,
+          "live_heap_before_bytes": 9055896,
+          "live_heap_after_bytes": 10746672,
+          "note": "allocated is cumulative on the calling thread; gc covers the timed rounds; live heap is occupancy after a requested full collection, the last packer still reachable"
+        }
+      ]
+    },
+    {
+      "utc": "2026-12-26T17:08:52.623379Z",
+      "source_commit": "136100c5e757a80fdf386bf581b389fbb7029c4e",
+      "source_dirty": false,
+      "os": "Mac OS X",
+      "os_version": "27.2.1",
+      "architecture": "aarch64",
+      "processors": 14,
+      "max_heap_bytes": 2147483648,
+      "java": "OpenJDK 64-Bit Server VM 25.0.4",
+      "scenarios": [
+        {
+          "scenario": "tiny-file-packing-heap",
+          "files": 2000,
+          "bytes_each": 512,
+          "source_bytes": 1024000,
+          "segment_capacity": 1048528,
+          "allocated_bytes_one_round": 2104654288,
+          "allocated_bytes_per_file": 1052327,
+          "timed_rounds": 20,
+          "timed_seconds": 0.601,
+          "gc_collections": 54,
+          "gc_millis": 41,
+          "live_heap_before_bytes": 9043736,
+          "live_heap_after_bytes": 10735056,
+          "note": "allocated is cumulative on the calling thread; gc covers the timed rounds; live heap is occupancy after a requested full collection, the last packer still reachable"
+        }
+      ]
+    }
+  ],
+  "after": [
+    {
+      "utc": "2026-12-26T17:11:30.072518Z",
+      "source_commit": "6b1284f753562228a61c500e2d737a6cccfad2c7",
+      "source_dirty": false,
+      "os": "Mac OS X",
+      "os_version": "27.2.1",
+      "architecture": "aarch64",
+      "processors": 14,
+      "max_heap_bytes": 2147483648,
+      "java": "OpenJDK 64-Bit Server VM 25.0.4",
+      "scenarios": [
+        {
+          "scenario": "tiny-file-packing-heap",
+          "files": 2000,
+          "bytes_each": 512,
+          "source_bytes": 1024000,
+          "segment_capacity": 1048528,
+          "allocated_bytes_one_round": 8470960,
+          "allocated_bytes_per_file": 4235,
+          "timed_rounds": 20,
+          "timed_seconds": 0.172,
+          "gc_collections": 0,
+          "gc_millis": 0,
+          "live_heap_before_bytes": 9078960,
+          "live_heap_after_bytes": 9481576,
+          "note": "allocated is cumulative on the calling thread; gc covers the timed rounds; live heap is occupancy after a requested full collection, the last packer still reachable"
+        }
+      ]
+    },
+    {
+      "utc": "2026-12-26T17:11:34.726891Z",
+      "source_commit": "6b1284f753562228a61c500e2d737a6cccfad2c7",
+      "source_dirty": false,
+      "os": "Mac OS X",
+      "os_version": "27.2.1",
+      "architecture": "aarch64",
+      "processors": 14,
+      "max_heap_bytes": 2147483648,
+      "java": "OpenJDK 64-Bit Server VM 25.0.4",
+      "scenarios": [
+        {
+          "scenario": "tiny-file-packing-heap",
+          "files": 2000,
+          "bytes_each": 512,
+          "source_bytes": 1024000,
+          "segment_capacity": 1048528,
+          "allocated_bytes_one_round": 8743256,
+          "allocated_bytes_per_file": 4371,
+          "timed_rounds": 20,
+          "timed_seconds": 0.173,
+          "gc_collections": 0,
+          "gc_millis": 0,
+          "live_heap_before_bytes": 9060232,
+          "live_heap_after_bytes": 9462560,
+          "note": "allocated is cumulative on the calling thread; gc covers the timed rounds; live heap is occupancy after a requested full collection, the last packer still reachable"
+        }
+      ]
+    },
+    {
+      "utc": "2026-12-26T17:11:38.873302Z",
+      "source_commit": "6b1284f753562228a61c500e2d737a6cccfad2c7",
+      "source_dirty": false,
+      "os": "Mac OS X",
+      "os_version": "27.2.1",
+      "architecture": "aarch64",
+      "processors": 14,
+      "max_heap_bytes": 2147483648,
+      "java": "OpenJDK 64-Bit Server VM 25.0.4",
+      "scenarios": [
+        {
+          "scenario": "tiny-file-packing-heap",
+          "files": 2000,
+          "bytes_each": 512,
+          "source_bytes": 1024000,
+          "segment_capacity": 1048528,
+          "allocated_bytes_one_round": 8470960,
+          "allocated_bytes_per_file": 4235,
+          "timed_rounds": 20,
+          "timed_seconds": 0.171,
+          "gc_collections": 0,
+          "gc_millis": 0,
+          "live_heap_before_bytes": 9077640,
+          "live_heap_after_bytes": 9480272,
+          "note": "allocated is cumulative on the calling thread; gc covers the timed rounds; live heap is occupancy after a requested full collection, the last packer still reachable"
+        }
+      ]
+    }
+  ]
+}

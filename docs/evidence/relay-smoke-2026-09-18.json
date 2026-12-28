@@ -1,0 +1,56 @@
+{
+  "finished": "2026-09-18T09:29:08Z",
+  "host": {
+    "machine": "arm64",
+    "release": "27.0.0",
+    "system": "Darwin"
+  },
+  "relay": {
+    "health": 55630,
+    "listen": "127.0.0.1:55629",
+    "version": "syncr-relay 0.1.0"
+  },
+  "relayMetrics": [
+    "syncr_relay_binds_total 2",
+    "syncr_relay_bytes_in_total 3183633",
+    "syncr_relay_bytes_out_total 3183633",
+    "syncr_relay_channels_accepted_total 2",
+    "syncr_relay_channels_active 2",
+    "syncr_relay_channels_expired_total{state=\"pending\"} 0",
+    "syncr_relay_channels_expired_total{state=\"streaming\"} 0",
+    "syncr_relay_registrations_total 2",
+    "syncr_relay_rejected_total 0",
+    "syncr_relay_routes_active 1"
+  ],
+  "scenarios": [
+    {
+      "digest": "b4fd23e9c6a42647ea973abc35c06eb41d48d56446e2f27e2af76343b5df0d56",
+      "name": "relay-only initial sync",
+      "relayChannelsAccepted": 2.0,
+      "route": "relay"
+    },
+    {
+      "digest": "6cc54f040fc71dd8f87b7762fec74d4fa0dfac472e4b27cd3d5ce759f052bd09",
+      "name": "incremental sync",
+      "route": "relay"
+    },
+    {
+      "digest": "406cba9abcb0d3ed936c31163ed3ae04df7bbf17b1860555fbec3cc095a8cbeb",
+      "name": "direct route preferred",
+      "relayBytesWhileDirect": 0.0,
+      "relayRoutesActiveWhileDirect": 0.0,
+      "route": "direct"
+    },
+    {
+      "bytesAfterRestart": 6367266.0,
+      "bytesCarriedBeforeRestart": 25396578.0,
+      "digest": "9e508ae2e281baa0ddf35872d7c5ee721c55f80057cc3ab3c8aa1d6cbadb612f",
+      "name": "relay restart recovery",
+      "payloadRecovery": "none: the file arrived because the devices resent it",
+      "route": "relay"
+    }
+  ],
+  "started": "2026-09-18T09:27:05Z",
+  "syncr": "syncr 0.1.0 [jvm]",
+  "tool": "tools/relay_smoke.py"
+}

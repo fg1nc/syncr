@@ -1,0 +1,506 @@
+{
+  "many_files": {
+    "utc": "2026-12-25T17:01:24.575699Z",
+    "source_commit": "3721d7bb773a8911e0ef42372fec127577b9d468",
+    "source_dirty": false,
+    "os": "Mac OS X",
+    "os_version": "27.2.1",
+    "architecture": "aarch64",
+    "processors": 14,
+    "max_heap_bytes": 2147483648,
+    "java": "OpenJDK 64-Bit Server VM 25.0.4",
+    "scenarios": [
+      {
+        "scenario": "corpus-ceiling",
+        "files": 5000,
+        "bytes_each": 512,
+        "heap_96m": "ok",
+        "heap_96m_seconds": 10.971,
+        "heap_128m": "ok",
+        "heap_128m_seconds": 10.396,
+        "heap_192m": "ok",
+        "heap_192m_seconds": 10.079,
+        "smallest_heap_mib": 96,
+        "note": "published and received on a second client; ok means every file came back"
+      }
+    ]
+  },
+  "transports": {
+    "utc": "2026-12-25T17:03:46.249537Z",
+    "source_commit": "3721d7bb773a8911e0ef42372fec127577b9d468",
+    "source_dirty": false,
+    "os": "Mac OS X",
+    "os_version": "27.2.1",
+    "architecture": "aarch64",
+    "processors": 14,
+    "max_heap_bytes": 2147483648,
+    "java": "OpenJDK 64-Bit Server VM 25.0.4",
+    "scenarios": [
+      {
+        "scenario": "link-0ms",
+        "measured_ms": 0.166292,
+        "round_trip_ms": 0
+      },
+      {
+        "scenario": "webdav-0ms-publish",
+        "backend": "webdav (Apache httpd 2.4 mod_dav)",
+        "round_trip_ms": 0,
+        "puts": 30,
+        "bytes_written": 31457280,
+        "gets": 29,
+        "bytes_read": 30408704,
+        "lists": 0,
+        "seconds": 1.043
+      },
+      {
+        "scenario": "webdav-0ms-small-edit",
+        "backend": "webdav (Apache httpd 2.4 mod_dav)",
+        "round_trip_ms": 0,
+        "puts": 3,
+        "bytes_written": 3145728,
+        "gets": 2,
+        "bytes_read": 2097152,
+        "lists": 0,
+        "seconds": 0.156
+      },
+      {
+        "scenario": "webdav-0ms-warm-poll",
+        "backend": "webdav (Apache httpd 2.4 mod_dav)",
+        "round_trip_ms": 0,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 0,
+        "bytes_read": 0,
+        "lists": 3,
+        "seconds": 0.034
+      },
+      {
+        "scenario": "webdav-0ms-fresh-client",
+        "backend": "webdav (Apache httpd 2.4 mod_dav)",
+        "round_trip_ms": 0,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 33,
+        "bytes_read": 34603008,
+        "lists": 4,
+        "seconds": 1.077
+      },
+      {
+        "scenario": "link-20ms",
+        "measured_ms": 22.024792,
+        "round_trip_ms": 20
+      },
+      {
+        "scenario": "webdav-20ms-publish",
+        "backend": "webdav (Apache httpd 2.4 mod_dav)",
+        "round_trip_ms": 20,
+        "puts": 30,
+        "bytes_written": 31457280,
+        "gets": 29,
+        "bytes_read": 30408704,
+        "lists": 0,
+        "seconds": 1.751,
+        "round_trips_of_wall_time": 88
+      },
+      {
+        "scenario": "webdav-20ms-small-edit",
+        "backend": "webdav (Apache httpd 2.4 mod_dav)",
+        "round_trip_ms": 20,
+        "puts": 3,
+        "bytes_written": 3145728,
+        "gets": 2,
+        "bytes_read": 2097152,
+        "lists": 0,
+        "seconds": 0.33,
+        "round_trips_of_wall_time": 16
+      },
+      {
+        "scenario": "webdav-20ms-warm-poll",
+        "backend": "webdav (Apache httpd 2.4 mod_dav)",
+        "round_trip_ms": 20,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 0,
+        "bytes_read": 0,
+        "lists": 3,
+        "seconds": 0.136,
+        "round_trips_of_wall_time": 7
+      },
+      {
+        "scenario": "webdav-20ms-fresh-client",
+        "backend": "webdav (Apache httpd 2.4 mod_dav)",
+        "round_trip_ms": 20,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 33,
+        "bytes_read": 34603008,
+        "lists": 4,
+        "seconds": 1.384,
+        "round_trips_of_wall_time": 69
+      },
+      {
+        "scenario": "link-80ms",
+        "measured_ms": 82.072333,
+        "round_trip_ms": 80
+      },
+      {
+        "scenario": "webdav-80ms-publish",
+        "backend": "webdav (Apache httpd 2.4 mod_dav)",
+        "round_trip_ms": 80,
+        "puts": 30,
+        "bytes_written": 31457280,
+        "gets": 29,
+        "bytes_read": 30408704,
+        "lists": 0,
+        "seconds": 4.11,
+        "round_trips_of_wall_time": 51
+      },
+      {
+        "scenario": "webdav-80ms-small-edit",
+        "backend": "webdav (Apache httpd 2.4 mod_dav)",
+        "round_trip_ms": 80,
+        "puts": 3,
+        "bytes_written": 3145728,
+        "gets": 2,
+        "bytes_read": 2097152,
+        "lists": 0,
+        "seconds": 0.819,
+        "round_trips_of_wall_time": 10
+      },
+      {
+        "scenario": "webdav-80ms-warm-poll",
+        "backend": "webdav (Apache httpd 2.4 mod_dav)",
+        "round_trip_ms": 80,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 0,
+        "bytes_read": 0,
+        "lists": 3,
+        "seconds": 0.436,
+        "round_trips_of_wall_time": 5
+      },
+      {
+        "scenario": "webdav-80ms-fresh-client",
+        "backend": "webdav (Apache httpd 2.4 mod_dav)",
+        "round_trip_ms": 80,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 33,
+        "bytes_read": 34603008,
+        "lists": 4,
+        "seconds": 2.497,
+        "round_trips_of_wall_time": 31
+      },
+      {
+        "scenario": "link-0ms",
+        "measured_ms": 0.143833,
+        "round_trip_ms": 0
+      },
+      {
+        "scenario": "sftp-0ms-publish",
+        "backend": "sftp (OpenSSH)",
+        "round_trip_ms": 0,
+        "puts": 30,
+        "bytes_written": 31457280,
+        "gets": 29,
+        "bytes_read": 30408704,
+        "lists": 0,
+        "seconds": 1.159
+      },
+      {
+        "scenario": "sftp-0ms-small-edit",
+        "backend": "sftp (OpenSSH)",
+        "round_trip_ms": 0,
+        "puts": 3,
+        "bytes_written": 3145728,
+        "gets": 2,
+        "bytes_read": 2097152,
+        "lists": 0,
+        "seconds": 0.147
+      },
+      {
+        "scenario": "sftp-0ms-warm-poll",
+        "backend": "sftp (OpenSSH)",
+        "round_trip_ms": 0,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 0,
+        "bytes_read": 0,
+        "lists": 3,
+        "seconds": 0.01
+      },
+      {
+        "scenario": "sftp-0ms-fresh-client",
+        "backend": "sftp (OpenSSH)",
+        "round_trip_ms": 0,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 33,
+        "bytes_read": 34603008,
+        "lists": 4,
+        "seconds": 1.101
+      },
+      {
+        "scenario": "link-20ms",
+        "measured_ms": 22.401708,
+        "round_trip_ms": 20
+      },
+      {
+        "scenario": "sftp-20ms-publish",
+        "backend": "sftp (OpenSSH)",
+        "round_trip_ms": 20,
+        "puts": 30,
+        "bytes_written": 31457280,
+        "gets": 29,
+        "bytes_read": 30408704,
+        "lists": 0,
+        "seconds": 4.866,
+        "round_trips_of_wall_time": 243
+      },
+      {
+        "scenario": "sftp-20ms-small-edit",
+        "backend": "sftp (OpenSSH)",
+        "round_trip_ms": 20,
+        "puts": 3,
+        "bytes_written": 3145728,
+        "gets": 2,
+        "bytes_read": 2097152,
+        "lists": 0,
+        "seconds": 0.867,
+        "round_trips_of_wall_time": 43
+      },
+      {
+        "scenario": "sftp-20ms-warm-poll",
+        "backend": "sftp (OpenSSH)",
+        "round_trip_ms": 20,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 0,
+        "bytes_read": 0,
+        "lists": 3,
+        "seconds": 0.453,
+        "round_trips_of_wall_time": 23
+      },
+      {
+        "scenario": "sftp-20ms-fresh-client",
+        "backend": "sftp (OpenSSH)",
+        "round_trip_ms": 20,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 33,
+        "bytes_read": 34603008,
+        "lists": 4,
+        "seconds": 5.455,
+        "round_trips_of_wall_time": 273
+      },
+      {
+        "scenario": "link-80ms",
+        "measured_ms": 82.855209,
+        "round_trip_ms": 80
+      },
+      {
+        "scenario": "sftp-80ms-publish",
+        "backend": "sftp (OpenSSH)",
+        "round_trip_ms": 80,
+        "puts": 30,
+        "bytes_written": 31457280,
+        "gets": 29,
+        "bytes_read": 30408704,
+        "lists": 0,
+        "seconds": 13.304,
+        "round_trips_of_wall_time": 166
+      },
+      {
+        "scenario": "sftp-80ms-small-edit",
+        "backend": "sftp (OpenSSH)",
+        "round_trip_ms": 80,
+        "puts": 3,
+        "bytes_written": 3145728,
+        "gets": 2,
+        "bytes_read": 2097152,
+        "lists": 0,
+        "seconds": 1.958,
+        "round_trips_of_wall_time": 24
+      },
+      {
+        "scenario": "sftp-80ms-warm-poll",
+        "backend": "sftp (OpenSSH)",
+        "round_trip_ms": 80,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 0,
+        "bytes_read": 0,
+        "lists": 3,
+        "seconds": 1.415,
+        "round_trips_of_wall_time": 18
+      },
+      {
+        "scenario": "sftp-80ms-fresh-client",
+        "backend": "sftp (OpenSSH)",
+        "round_trip_ms": 80,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 33,
+        "bytes_read": 34603008,
+        "lists": 4,
+        "seconds": 8.669,
+        "round_trips_of_wall_time": 108
+      },
+      {
+        "scenario": "link-0ms",
+        "measured_ms": 0.131125,
+        "round_trip_ms": 0
+      },
+      {
+        "scenario": "ftp-0ms-publish",
+        "backend": "ftp (Apache FtpServer, in process)",
+        "round_trip_ms": 0,
+        "puts": 30,
+        "bytes_written": 31457280,
+        "gets": 29,
+        "bytes_read": 30408704,
+        "lists": 0,
+        "seconds": 0.581
+      },
+      {
+        "scenario": "ftp-0ms-small-edit",
+        "backend": "ftp (Apache FtpServer, in process)",
+        "round_trip_ms": 0,
+        "puts": 3,
+        "bytes_written": 3145728,
+        "gets": 2,
+        "bytes_read": 2097152,
+        "lists": 0,
+        "seconds": 0.094
+      },
+      {
+        "scenario": "ftp-0ms-warm-poll",
+        "backend": "ftp (Apache FtpServer, in process)",
+        "round_trip_ms": 0,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 0,
+        "bytes_read": 0,
+        "lists": 3,
+        "seconds": 0.006
+      },
+      {
+        "scenario": "ftp-0ms-fresh-client",
+        "backend": "ftp (Apache FtpServer, in process)",
+        "round_trip_ms": 0,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 33,
+        "bytes_read": 34603008,
+        "lists": 4,
+        "seconds": 0.529
+      },
+      {
+        "scenario": "link-20ms",
+        "measured_ms": 21.903875,
+        "round_trip_ms": 20
+      },
+      {
+        "scenario": "ftp-20ms-publish",
+        "backend": "ftp (Apache FtpServer, in process)",
+        "round_trip_ms": 20,
+        "puts": 30,
+        "bytes_written": 31457280,
+        "gets": 29,
+        "bytes_read": 30408704,
+        "lists": 0,
+        "seconds": 7.056,
+        "round_trips_of_wall_time": 353
+      },
+      {
+        "scenario": "ftp-20ms-small-edit",
+        "backend": "ftp (Apache FtpServer, in process)",
+        "round_trip_ms": 20,
+        "puts": 3,
+        "bytes_written": 3145728,
+        "gets": 2,
+        "bytes_read": 2097152,
+        "lists": 0,
+        "seconds": 0.677,
+        "round_trips_of_wall_time": 34
+      },
+      {
+        "scenario": "ftp-20ms-warm-poll",
+        "backend": "ftp (Apache FtpServer, in process)",
+        "round_trip_ms": 20,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 0,
+        "bytes_read": 0,
+        "lists": 3,
+        "seconds": 0.181,
+        "round_trips_of_wall_time": 9
+      },
+      {
+        "scenario": "ftp-20ms-fresh-client",
+        "backend": "ftp (Apache FtpServer, in process)",
+        "round_trip_ms": 20,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 33,
+        "bytes_read": 34603008,
+        "lists": 4,
+        "seconds": 2.813,
+        "round_trips_of_wall_time": 141
+      },
+      {
+        "scenario": "link-80ms",
+        "measured_ms": 82.1,
+        "round_trip_ms": 80
+      },
+      {
+        "scenario": "ftp-80ms-publish",
+        "backend": "ftp (Apache FtpServer, in process)",
+        "round_trip_ms": 80,
+        "puts": 30,
+        "bytes_written": 31457280,
+        "gets": 29,
+        "bytes_read": 30408704,
+        "lists": 0,
+        "seconds": 25.261,
+        "round_trips_of_wall_time": 316
+      },
+      {
+        "scenario": "ftp-80ms-small-edit",
+        "backend": "ftp (Apache FtpServer, in process)",
+        "round_trip_ms": 80,
+        "puts": 3,
+        "bytes_written": 3145728,
+        "gets": 2,
+        "bytes_read": 2097152,
+        "lists": 0,
+        "seconds": 2.38,
+        "round_trips_of_wall_time": 30
+      },
+      {
+        "scenario": "ftp-80ms-warm-poll",
+        "backend": "ftp (Apache FtpServer, in process)",
+        "round_trip_ms": 80,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 0,
+        "bytes_read": 0,
+        "lists": 3,
+        "seconds": 0.659,
+        "round_trips_of_wall_time": 8
+      },
+      {
+        "scenario": "ftp-80ms-fresh-client",
+        "backend": "ftp (Apache FtpServer, in process)",
+        "round_trip_ms": 80,
+        "puts": 0,
+        "bytes_written": 0,
+        "gets": 33,
+        "bytes_read": 34603008,
+        "lists": 4,
+        "seconds": 9.374,
+        "round_trips_of_wall_time": 117
+      }
+    ]
+  }
+}

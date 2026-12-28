@@ -1,0 +1,29 @@
+name: Native Dropbox round trip
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    if: github.repository == 'fg1nc/syncr' && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1
+        with:
+          java-version: '25'
+          distribution: graalvm-community
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the Homebrew archive
+        run: ./gradlew :syncr-cli:nativeReleaseChecksums --no-daemon --no-build-cache
+      - run: python3 tools/desktop_evidence.py
+      - name: Check packaged CLI against a disposable Dropbox folder
+        env:
+          DROPBOX_CONFIG: ${{ secrets.SYNCR_DROPBOX_SMOKE_PROPERTIES }}
+        run: python3 tools/native_dropbox.py "syncr-cli/build/releases/syncr-$(python3 tools/version.py)-macos-aarch64-native.tar.gz"

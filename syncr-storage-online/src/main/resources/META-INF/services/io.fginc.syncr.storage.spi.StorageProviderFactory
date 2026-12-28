@@ -1,0 +1,2 @@
+io.fginc.syncr.storage.online.S3Factory
+io.fginc.syncr.storage.online.GoogleDriveFactory

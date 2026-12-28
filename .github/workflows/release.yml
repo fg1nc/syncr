@@ -1,0 +1,162 @@
+name: Release
+
+# ./release pushes a single tag with a matching VERSION. Only that tag publishes.
+on:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    uses: ./.github/workflows/distributions.yml
+    # For Apple signing, which distributions.yml calls in turn.
+    secrets: inherit
+    # Keep the archives this job builds: publish below downloads them. Ordinary pushes
+    # build the same things and throw them away, which is what keeps the account's
+    # artifact storage from filling.
+    with:
+      publish: true
+      hosted: all
+      # Opt in per platform. A legacy profile still requests signing and cannot silently downgrade.
+      signMac: ${{ vars.SYNCR_APPLE_SIGNING == 'true' || vars.SYNCR_NOTARY_PROFILE != '' }}
+      signWindows: ${{ vars.SYNCR_WINDOWS_CERT_THUMBPRINT != '' || vars.SYNCR_WINDOWS_TIMESTAMP_URL != '' }}
+
+  providers:
+    name: Provider matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      # Dropbox is tested against a fake of its API only (docs/PROVIDER-RELEASE.md).
+      - name: Run the provider matrix on the tagged revision
+        run: python3 tools/provider_release.py
+      - name: Retain the report for this commit
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: provider-evidence-${{ github.sha }}
+          path: build/provider-release/*/summary.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  publish:
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    name: GitHub release, Homebrew formula and cask
+    needs: [package, providers]
+    if: github.repository == 'fg1nc/syncr'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require tag vX.Y.Z matching VERSION
+        run: |
+          version="$(python3 tools/version.py)"
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "tag $GITHUB_REF_NAME does not match VERSION $version" >&2
+            exit 1
+          fi
+          echo "SYNCR_RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: distribution-*
+          path: downloaded
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: native-*
+          path: downloaded
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: app-*
+          path: downloaded
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v3.1.3
+      - name: Stage, verify and sign artifacts
+        run: |
+          python3 tools/stage_release.py
+          identity="https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@$GITHUB_REF"
+          for manifest in build/publish/*.sha256; do
+            cosign sign-blob --yes --bundle "$manifest.sigstore.json" "$manifest"
+            cosign verify-blob --bundle "$manifest.sigstore.json" \
+              --certificate-identity "$identity" \
+              --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' "$manifest"
+          done
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAC_TRUST: ${{ needs.package.outputs.macNotarized == 'true' && 'Developer ID signed and notarized by Apple' || 'ad-hoc signed, without Apple notarization' }}
+          WINDOWS_TRUST: ${{ needs.package.outputs.windowsSigned == 'true' && 'Authenticode signed and timestamped' || 'unsigned' }}
+        run: |
+          cat > release-notes.md <<NOTES
+          syncr ${SYNCR_RELEASE_VERSION}
+
+          Portable jlink packages for Linux, macOS and Windows, a native macOS CLI for Homebrew,
+          the macOS menu bar app (DMG and Homebrew ZIP), and the Windows app: an icon with a native CLI, no Java.
+
+          Native desktop apps
+
+          - macOS app — $MAC_TRUST.
+          - Windows app — $WINDOWS_TRUST. SmartScreen may warn about a new download.
+
+          Windows supports storage folders only. Peer and hybrid setups require macOS or Linux.
+          Amazon S3 and Google Drive storage is experimental: not yet tested on a live account.
+          Verify checksum manifests with their Sigstore bundles before installing. Sigstore authenticates
+          the release workflow. Gatekeeper may block an unnotarized app, including a Homebrew install.
+          Keep OS protections enabled. Check publisher and platform trust before launch.
+          https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/DESKTOP-READINESS.md
+          NOTES
+          gh release create "$GITHUB_REF_NAME" build/publish/* --verify-tag \
+            --title "syncr ${SYNCR_RELEASE_VERSION}" --notes-file release-notes.md
+      - name: Open a Homebrew checksum pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Only this step authenticates git. Do not retain the token in the checkout.
+          git_auth() { git -c credential.helper= -c 'credential.helper=!gh auth git-credential' "$@"; }
+          git_auth fetch origin main
+          branch="chore/homebrew-${SYNCR_RELEASE_VERSION}"
+          git checkout -b "$branch" origin/main
+          if [[ "$(printf '%s\n' "$(cat VERSION)" "$SYNCR_RELEASE_VERSION" | sort -V | tail -1)" != "$SYNCR_RELEASE_VERSION" ]]; then
+            echo "Skipping an older release because main is already ahead."
+            exit 0
+          fi
+          printf '%s\n' "$SYNCR_RELEASE_VERSION" > VERSION
+          cp build/publish/syncr.rb Formula/syncr.rb
+          cp build/publish/syncr-app.rb Casks/syncr-app.rb
+          if git diff --quiet -- VERSION Formula/syncr.rb Casks/syncr-app.rb; then
+            echo "Formula and cask already have ${SYNCR_RELEASE_VERSION} checksums"
+            exit 0
+          fi
+          git config user.name "syncr-release[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add VERSION Formula/syncr.rb Casks/syncr-app.rb
+          git commit -s -m "Homebrew ${SYNCR_RELEASE_VERSION} checksums"
+          git_auth push origin "HEAD:refs/heads/$branch"
+          if ! gh pr create --base main --head "$branch" \
+            --title "Homebrew ${SYNCR_RELEASE_VERSION} checksums" \
+            --body "Fills \`Formula/syncr.rb\` and \`Casks/syncr-app.rb\` SHA-256 values from the ${GITHUB_REF_NAME} GitHub release so \`brew update\` picks up this version for both."; then
+            url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1"
+            echo "::warning::Binaries published. Open the Homebrew update manually at $url"
+            echo "[Open the Homebrew update]($url)" >> "$GITHUB_STEP_SUMMARY"
+          fi

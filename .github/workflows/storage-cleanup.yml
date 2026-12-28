@@ -1,0 +1,43 @@
+name: Storage cleanup
+
+# The free plan shares 500 MB between Actions artifacts and private packages.
+# Every CI run adds to both; this keeps them from piling up.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  artifacts:
+    # One minute a day. A scheduled event does not say whether the repository is public,
+    # so this never uses our own machines.
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+            const artifacts = await github.paginate(github.rest.actions.listArtifactsForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              per_page: 100,
+            });
+            let deleted = 0;
+            let freed = 0;
+            for (const artifact of artifacts) {
+              if (artifact.expired) continue;
+              if (Date.parse(artifact.created_at) >= cutoff) continue;
+              await github.rest.actions.deleteArtifact({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                artifact_id: artifact.id,
+              });
+              deleted += 1;
+              freed += artifact.size_in_bytes;
+            }
+            core.info(`deleted ${deleted} artifacts, ${(freed / 1e6).toFixed(1)} MB`);

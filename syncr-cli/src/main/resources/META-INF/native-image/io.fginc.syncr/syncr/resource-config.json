@@ -1,0 +1,9 @@
+{
+  "resources": {
+    "includes": [
+      {"pattern": "io/fginc/syncr/ui/.*"},
+      {"pattern": "db/migration/.*"},
+      {"pattern": "META-INF/services/.*"}
+    ]
+  }
+}

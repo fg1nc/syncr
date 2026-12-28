@@ -1,0 +1,54 @@
+name: Nightly
+
+# Everything too long for the day, on our own runners while the repository is private and on
+# GitHub's once it is public. A machine of ours starts it every
+# evening: GitHub delivers its own schedules hours late, in the middle of the working day.
+# See docs/DISTRIBUTION.md, "Day, night and release".
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  distributions:
+    uses: ./.github/workflows/distributions.yml
+
+  # One open issue at a time: a failed night opens it, the next ones comment on it.
+  # A night stopped by hand reports nothing. A job that times out also ends as 'cancelled',
+  # but the run itself is not, so it is still reported.
+  report:
+    needs: [build, distributions]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","linux"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        with:
+          script: |
+            const failed = Object.entries(JSON.parse(process.env.RESULTS))
+              .filter(([, job]) => job.result !== 'success')
+              .map(([name, job]) => `${name} (${job.result})`);
+            const { owner, repo } = context.repo;
+            const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const body = `Failed: ${failed.join(', ')}\n\n- Commit: ${context.sha}\n- Run: ${run}`;
+            const labels = ['nightly'];
+            const open = await github.rest.issues.listForRepo({ owner, repo, state: 'open', labels: 'nightly' });
+            if (open.data.length > 0) {
+              await github.rest.issues.createComment({ owner, repo, issue_number: open.data[0].number, body });
+            } else {
+              await github.rest.issues.create({ owner, repo, title: 'The nightly checks fail', body, labels });
+            }

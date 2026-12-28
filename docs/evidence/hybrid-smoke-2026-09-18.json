@@ -1,0 +1,65 @@
+{
+  "tool": "tools/hybrid_smoke.py",
+  "started": "2026-09-18T15:29:55Z",
+  "host": {
+    "system": "Darwin",
+    "release": "27.0.0",
+    "machine": "arm64"
+  },
+  "scenarios": [
+    {
+      "name": "asynchronous catch-up",
+      "label": "hybrid-catch-up",
+      "digest": "a5f8b03e49a9fe29982fab410f852d35b3c47f69d389bf5669ad560dc87ff8a2",
+      "peerRouteWhileCollecting": "waiting-for-peer",
+      "files": 4
+    },
+    {
+      "name": "server outage",
+      "label": "hybrid-server-down",
+      "digest": "e060db06cf0fabf82e68ce7800059194d88ac74d3ab365bd10c7b86022d5951a",
+      "owedWhileDown": {
+        "first": 2,
+        "second": 2
+      },
+      "reasonWhileDown": {
+        "first": "RETRYABLE_TRANSPORT: cannot reach syncr@127.0.0.1:62768: DefaultConnectFuture[syncr@/127.0.0.1:62768]: Failed (ConnectException) to execute: Connection refused. Check connectivity and retry; pending work keeps the same object bytes.",
+        "second": "RETRYABLE_TRANSPORT: cannot reach syncr@127.0.0.1:62768: DefaultConnectFuture[syncr@/127.0.0.1:62768]: Failed (ConnectException) to execute: Connection refused. Check connectivity and retry; pending work keeps the same object bytes."
+      },
+      "deliveredAfter": {
+        "first": 4,
+        "second": 4
+      }
+    },
+    {
+      "name": "recovery from the server alone",
+      "label": "hybrid-rebuild",
+      "digest": "e060db06cf0fabf82e68ce7800059194d88ac74d3ab365bd10c7b86022d5951a",
+      "actorsBefore": [
+        "io2rwhca4z3r7l6fbzwgvk4ipu",
+        "l5jechabrjrsecdjot4i5vq4ku"
+      ],
+      "actorAfter": "ji57gwj3dmlztqtebhuugb7hwa",
+      "hybrid": true,
+      "notExercised": "the rebuilt device was not re-approved by the surviving peer; it is shown able to serve one (retained history present, root hosted for peers), not doing so"
+    },
+    {
+      "name": "full server",
+      "label": "hybrid-full-server",
+      "digest": "3f031e9968e724a36cf396504b6924ee6309723d42a95e1042296c730dfd8914",
+      "megabytesLeftWhenFull": 1,
+      "owedWhenFull": 1,
+      "reasonWhenFull": "RETRYABLE_TRANSPORT: cannot write objects/sg/sgjnivpbjja6dtptkuupeehcxe: Failure. Check connectivity and retry; pending work keeps the same object bytes.",
+      "deliveredAfterFreeing": 5
+    }
+  ],
+  "server": {
+    "location": "sftp://syncr@127.0.0.1:62768/small/syncr-29754",
+    "remoteDirectory": "/small/syncr-29754",
+    "throughPathPort": 62768,
+    "default": true
+  },
+  "syncr": "syncr 0.1.0 [jvm]",
+  "finished": "2026-09-18T15:30:54Z",
+  "objectsOnServer": 16
+}

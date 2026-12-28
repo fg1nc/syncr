@@ -1,0 +1,89 @@
+# Throwaway servers to test syncr against, on this machine only.
+#
+#   docker compose -f docker/compose.yaml up -d      # start
+#   docker compose -f docker/compose.yaml down -v    # stop and forget the data
+#
+# Bound only to loopback: the passwords are public. See README.md, "Test servers".
+#
+# ssh:       OpenSSH (shell and SFTP) on 127.0.0.1:2222
+# nextcloud: SabreDAV on 127.0.0.1:8080  (first WebDAV matrix, SYN-021)
+# apache-dav: httpd mod_dav on 127.0.0.1:8081 (second WebDAV matrix, SYN-021)
+# user "syncr", password "syncr-test" on every service.
+services:
+  ssh:
+    image: lscr.io/linuxserver/openssh-server:latest
+    container_name: syncr-test-ssh
+    hostname: syncr-test-ssh
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Etc/UTC
+      USER_NAME: syncr
+      PASSWORD_ACCESS: "true"
+      USER_PASSWORD: syncr-test
+      SUDO_ACCESS: "false"
+      # Optionally trust a key instead of, or as well as, the password:
+      # PUBLIC_KEY_FILE: /keys/id_ed25519.pub
+    ports:
+      - "127.0.0.1:2222:2222"
+    volumes:
+      - ssh-home:/config
+    # A small filesystem a test may fill on purpose: tools/hybrid_smoke.py publishes
+    # under /small so its full-server scenario reaches a real ENOSPC instead of
+    # filling the host's disk. It costs only what is written, and it is empty again
+    # after a restart, so nothing you want to keep belongs there.
+    tmpfs:
+      - /small:size=512m,mode=1777
+    restart: unless-stopped
+
+  nextcloud:
+    image: nextcloud:31-apache
+    container_name: syncr-test-nextcloud
+    hostname: syncr-test-nextcloud
+    environment:
+      SQLITE_DATABASE: nextcloud
+      NEXTCLOUD_ADMIN_USER: syncr
+      NEXTCLOUD_ADMIN_PASSWORD: syncr-test
+      NEXTCLOUD_TRUSTED_DOMAINS: 127.0.0.1 localhost
+      OVERWRITEHOST: 127.0.0.1:8080
+      OVERWRITEPROTOCOL: http
+      OVERWRITECLIURL: http://127.0.0.1:8080
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - nextcloud-html:/var/www/html
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(str_contains(@file_get_contents(\"http://127.0.0.1/status.php\") ?: \"\", \"\\\"installed\\\":true\") ? 0 : 1);'"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+    restart: unless-stopped
+
+  apache-dav:
+    image: httpd:2.4
+    container_name: syncr-test-apache-dav
+    hostname: syncr-test-apache-dav
+    ports:
+      - "127.0.0.1:8081:80"
+    volumes:
+      - ./apache-dav/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
+      - ./apache-dav/htpasswd:/usr/local/apache2/conf/htpasswd:ro
+      - apache-dav-data:/usr/local/apache2/htdocs/dav
+    # The named volume is root-owned; httpd writes as daemon. Override
+    # ENTRYPOINT so this shell is not passed as arguments to httpd-foreground.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - mkdir -p /usr/local/apache2/htdocs/dav && chown -R daemon:daemon /usr/local/apache2/htdocs/dav && exec httpd-foreground
+    healthcheck:
+      test: ["CMD-SHELL", "httpd -t"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  ssh-home:
+  nextcloud-html:
+  apache-dav-data:

@@ -1,0 +1,25 @@
+# Java / Gradle (implementation starts after the roadmap)
+.gradle/
+build/
+out/
+*.class
+.worktrees/
+
+# IDE and OS files
+.idea/
+*.iml
+.DS_Store
+
+# Local credentials and runtime state
+.env
+.env.*
+!.env.example
+.syncr/
+*.mv.db
+*.trace.db
+*.key
+*.p12
+
+# Python bytecode from the repository tools in tools/
+__pycache__/
+*.pyc

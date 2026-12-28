@@ -1,0 +1,9 @@
+# Publishing a Windows app build
+
+Run `powershell.exe -NoProfile -File .\windows\SyncrTray\build-app.ps1 -Cli <path-to-native-cli> -Notices <path-to-THIRD-PARTY-NOTICES.txt> -Version <version> -OutDir <build-directory>` on a Windows machine with Visual Studio C++ Build Tools and the Windows SDK. The Gradle app task calls the same script. `nativeCompile` writes the notices to `syncr-cli\build\native`. See [Distribution](../../docs/DISTRIBUTION.md) for signing requirements.
+
+Each build gets a staging directory on the output volume and holds an exclusive lock. Syncr compiles, signs and verifies both programs when configured, checks the CLI version and exit code, and compares every ZIP payload with the staged files. Only then does it replace the app tree, ZIP and checksum. Other versions of the ZIP and unrelated files stay in place.
+
+A failed promotion triggers rollback. Concurrent readers can see intermediate states during promotion. Wait for the builder to exit successfully before consuming its outputs. If another process also prevents rollback, the warning identifies the retained backup directory. After an abrupt system shutdown inspect any remaining `.stage-*` directories and their `previous` subdirectories before retrying. Do not mix builds. Verify the archive and checksum together. Installed applications and user data are outside this build directory.
+
+On Windows run `python -m unittest discover -s tools -p test_windows_publication.py` and `python -m unittest discover -s tools -p test_native_signing.py`. The first uses disposable directories and stand-ins for the compiler and signing service. It exercises compilation, signing, missing timestamp, failed CLI, archive and locked-file failures, then checks the old files byte for byte and runs the previous test CLI. It also checks a fresh output directory and successful replacement. These tests do not attest to a release signature.

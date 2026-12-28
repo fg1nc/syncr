@@ -1,0 +1,141 @@
+name: build
+
+on:
+  workflow_call: # by nightly.yml
+    inputs:
+      hosted:
+        type: string
+        default: none
+  workflow_dispatch:
+    inputs:
+      hosted:
+        description: GitHub-hosted runners for these jobs. A public repository always uses them.
+        type: choice
+        options: [none, linux, macos, windows, all]
+        default: none
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  merge_group:
+  push:
+    branches: [main]
+
+# A new push replaces the previous run of the same pull request, and closing or merging it
+# starts a run that skips every job, only to stop the one before. On main the run in progress ends,
+# and of the merges that wait behind it only the last one is built. Other runs stand alone.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    if: github.event.action != 'closed'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Pull requests, the merge queue and main stay light: Linux only. The night and manual runs cover the three systems.
+        os: ${{ fromJSON(contains(fromJSON('["pull_request","merge_group","push"]'), github.event_name) && '["linux"]' || '["linux","macos","windows"]') }}
+    # Our runners serve a private repository only. In a public one anybody can propose code,
+    # so every job goes to a disposable GitHub machine.
+    runs-on: >-
+      ${{ (!github.event.repository.private || inputs.hosted == 'all' || inputs.hosted == matrix.os)
+      && fromJSON('{"linux":"ubuntu-24.04","macos":"macos-15","windows":"windows-2025"}')[matrix.os]
+      || fromJSON('{"linux":["self-hosted","linux"],"macos":["self-hosted","macOS"],"windows":["self-hosted","windows"]}')[matrix.os] }}
+    timeout-minutes: ${{ (!github.event.repository.private || github.event_name == 'pull_request' || github.event_name == 'merge_group' || inputs.hosted == 'all' || inputs.hosted == matrix.os) && 60 || 360 }}
+    defaults:
+      run:
+        # On Windows system32\bash.exe is WSL with no distro; do not use shell: bash.
+        shell: ${{ matrix.os == 'windows' && 'pwsh' || 'bash' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the change and its base, for docs_only.py
+      # `build (linux)` is a required check, so the job always runs: a workflow left out by a path
+      # filter would leave the pull request waiting for it. Only the long steps are skipped.
+      - name: detect a documentation-only change
+        id: scope
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: python3 tools/docs_only.py >> "$GITHUB_OUTPUT"
+      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        env:
+          # It downloads checksums, and Node gives each address 250 ms to answer: too short for
+          # our runners when their network is slow.
+          NODE_OPTIONS: --network-family-autoselection-attempt-timeout=5000
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        # Self-hosted machines supply Python 3.9+ on PATH.
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: "3.13"
+      - name: verify Python for repository tools
+        run: |
+          ${{ matrix.os == 'windows' && 'python' || 'python3' }} -c "import sys; print(sys.version); sys.exit('Repository tools require Python 3.9 or newer' if sys.version_info < (3, 9) else 0)"
+      # One command per step. Under pwsh only the last command of a `run` block
+      # decides the step result, so grouping these hid Windows failures.
+      - name: validate the storage cost model
+        env:
+          PYTHONUTF8: "1"
+        run: ${{ matrix.os == 'windows' && 'python' || 'python3' }} tools/costmodel.py --check
+      # On a fresh Windows VM dependency downloads can exhaust the installer test timeout.
+      - name: Build Windows launchers before the timed installer tests
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted'
+        run: .\gradlew.bat :syncr-cli:installDist --no-daemon
+      - name: run the repository tool tests
+        if: steps.scope.outputs.docs != 'true' && github.event_name != 'merge_group'
+        env:
+          PYTHONUTF8: "1"
+        run: ${{ matrix.os == 'windows' && 'python' || 'python3' }} -m unittest discover -s tools -p 'test_*.py'
+      - name: check RFC 2119 keywords in the normative documents
+        env:
+          PYTHONUTF8: "1"
+        run: ${{ matrix.os == 'windows' && 'python' || 'python3' }} tools/normative.py --check
+      # The tests passed on the pull request and run again on main after the merge.
+      - name: compile only in the merge queue
+        if: steps.scope.outputs.docs != 'true' && github.event_name == 'merge_group'
+        run: ./gradlew testClasses --no-daemon
+      - name: build and test
+        if: steps.scope.outputs.docs != 'true' && github.event_name != 'merge_group'
+        run: ${{ matrix.os == 'windows' && '.\gradlew.bat' || './gradlew' }} build --no-daemon
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        # Only when something failed: a green run's reports are never read, and three
+        # platforms' worth on every push is what exhausted the storage quota.
+        if: failure()
+        with:
+          retention-days: 7
+          name: test-reports-${{ matrix.os }}
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+
+  reproducible:
+    name: reproducible archives
+    if: ${{ !contains(fromJSON('["pull_request","merge_group","push"]'), github.event_name) }}
+    runs-on: ${{ (!github.event.repository.private || inputs.hosted == 'all' || inputs.hosted == 'linux') && 'ubuntu-24.04' || fromJSON('["self-hosted","linux"]') }}
+    timeout-minutes: ${{ (!github.event.repository.private || inputs.hosted == 'all' || inputs.hosted == 'linux') && 60 || 360 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: build twice without cache and compare every archive
+        run: |
+          ./gradlew assemble --no-daemon --no-build-cache
+          find . -path '*/build/libs/*.jar' -type f | sort | xargs sha256sum > /tmp/first.sum
+          ./gradlew clean --no-daemon
+          ./gradlew assemble --no-daemon --no-build-cache --rerun-tasks
+          find . -path '*/build/libs/*.jar' -type f | sort | xargs sha256sum > /tmp/second.sum
+          diff /tmp/first.sum /tmp/second.sum && echo "identical archives: $(wc -l < /tmp/first.sum)"

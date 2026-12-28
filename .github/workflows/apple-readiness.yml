@@ -1,0 +1,83 @@
+name: Hosted Apple signing
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: Sign main and submit the app and DMG to Apple without publishing a release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-readiness
+  cancel-in-progress: false
+
+jobs:
+  notarize:
+    if: >-
+      github.repository == 'fg1nc/syncr' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.submit)
+      || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
+    environment: apple-signing
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require a reviewed revision and the matching release version
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            python3 tools/release_tag.py --check "$GITHUB_REF_NAME"
+          else
+            python3 tools/release_tag.py --check
+          fi
+      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: graalvm/setup-graalvm@aa9f8f0403ea5923f3136e7d965d41f98c28ac37 # v1
+        with:
+          java-version: '25'
+          distribution: graalvm-community
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Compile the reviewed revision
+        run: ./gradlew :syncr-cli:nativeCompile --no-build-cache --no-daemon
+      - name: Sign, submit, staple and validate both products
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: bash macos/SyncrMenuBar/hosted-sign.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ github.event_name == 'push' && 'app-macos-aarch64' || 'apple-rehearsal' }}
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            macos/SyncrMenuBar/build/*-app.zip*
+            macos/SyncrMenuBar/build/*.dmg*
+
+  verify:
+    needs: notarize
+    runs-on: macos-15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        delivery: [dmg, cask]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ github.event_name == 'push' && 'app-macos-aarch64' || 'apple-rehearsal' }}
+          path: candidate
+      - run: python3 tools/desktop_evidence.py
+      - name: Check an installed notarized application on a disposable Mac
+        run: bash tools/apple_install_smoke.sh "${{ matrix.delivery }}"
