@@ -54,13 +54,38 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+  # The JARs for other projects, attached to the release with the packages. See docs/LIBRARY.md.
+  libraries:
+    name: Libraries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Build the libraries and use them from another project
+        run: |
+          ./gradlew stageLibraries --no-daemon
+          ./gradlew -p examples/library run -Pstaged --no-daemon
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: libraries
+          path: build/libraries/*
+          if-no-files-found: error
+          retention-days: 3
+
   publish:
     permissions:
       contents: write
       pull-requests: write
       id-token: write
     name: GitHub release, Homebrew formula and cask
-    needs: [package, providers]
+    needs: [package, providers, libraries]
     if: github.repository == 'fg1nc/syncr'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -89,6 +114,10 @@ jobs:
         with:
           pattern: app-*
           path: downloaded
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: libraries
+          path: downloaded/libraries
       - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
         with:
           cosign-release: v3.1.3
@@ -113,6 +142,9 @@ jobs:
 
           Portable jlink packages for Linux, macOS and Windows, a native macOS CLI for Homebrew,
           the macOS menu bar app (DMG and Homebrew ZIP), and the Windows app: an icon with a native CLI, no Java.
+
+          The syncr-MODULE JARs are libraries for Java programs, not packages to install:
+          https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/LIBRARY.md
 
           Native desktop apps
 
@@ -160,33 +192,3 @@ jobs:
             echo "::warning::Binaries published. Open the Homebrew update manually at $url"
             echo "[Open the Homebrew update]($url)" >> "$GITHUB_STEP_SUMMARY"
           fi
-
-  # The libraries for other projects. Maven Central never lets a version be replaced, so they go
-  # last, once everything else about the release is out. docs/DISTRIBUTION.md has the setup.
-  libraries:
-    name: Maven Central
-    needs: publish
-    if: vars.SYNCR_MAVEN_CENTRAL == 'true'
-    runs-on: ubuntu-24.04
-    environment: maven-central
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
-        with:
-          distribution: temurin
-          java-version: "25"
-      - name: Build and sign the libraries
-        env:
-          ORG_GRADLE_PROJECT_signingKey: ${{ secrets.MAVEN_SIGNING_KEY }}
-          ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.MAVEN_SIGNING_PASSWORD }}
-        # The configuration cache would write the key to disk.
-        run: ./gradlew stageLibraries --no-daemon --no-configuration-cache
-      - name: Publish them
-        env:
-          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-        run: python3 tools/maven_central.py

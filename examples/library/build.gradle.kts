@@ -1,6 +1,6 @@
 // A project of its own that uses syncr as a library. From the root of the checkout:
 //
-//   ./gradlew -p examples/library run                      # the version below, from Maven Central
+//   ./gradlew -p examples/library run                      # the version below, from its release
 //   ./gradlew stageLibraries
 //   ./gradlew -p examples/library run -Pstaged             # the libraries of this checkout
 
@@ -9,10 +9,20 @@ plugins {
 }
 
 val staged = providers.gradleProperty("staged").isPresent
-val syncrVersion = if (staged) file("../../VERSION").readText().trim() else "0.4.0"
+val syncrVersion = if (staged) file("../../VERSION").readText().trim() else "0.4.1"
 
 repositories {
-    if (staged) maven(url = uri("../../build/maven"))
+    exclusiveContent {
+        forRepository {
+            // The files of a GitHub release. Each JAR comes with metadata that names its dependencies.
+            ivy {
+                url = if (staged) uri("../../build/libraries") else uri("https://github.com/fg1nc/syncr/releases/download")
+                patternLayout { artifact((if (staged) "" else "v[revision]/") + "[artifact]-[revision].[ext]") }
+                metadataSources { gradleMetadata() }
+            }
+        }
+        filter { includeGroup("io.fginc.syncr") }
+    }
     mavenCentral()
 }
 

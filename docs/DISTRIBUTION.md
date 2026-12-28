@@ -266,7 +266,7 @@ child commit for the tag only, with VERSION and both Homebrew recipes set to the
 It leaves the checkout, index and remote main unchanged.
 
 Publication requires the [provider gate](PROVIDER-RELEASE.md#release-workflow) and package
-checks. The workflow verifies seven manifests, signs them with Sigstore and uploads the
+checks. The workflow verifies the manifests, signs them with Sigstore and uploads the
 binaries, manifests, signature bundles, SBOMs and Homebrew recipes to GitHub Releases.
 With [Mac signing enabled](#signing-tagged-releases), the DMG is separately signed and
 notarized after the app ZIP. The Homebrew cask installs the ZIP.
@@ -288,41 +288,14 @@ this smoke only ever asked for `--backend filesystem`.
 
 ### Publishing the libraries
 
-After the release, the workflow publishes the [libraries](LIBRARY.md) to Maven Central if the
-repository variable `SYNCR_MAVEN_CENTRAL` is `true`. A published version can never be changed or
-removed. A module is published when its build file applies `syncr.library`.
-
-To see what would be sent, and to run the example against it:
+The release also carries the [libraries](LIBRARY.md): a JAR and a `.module` file for each module
+whose build file applies `syncr.library`. One signed manifest, `syncr-VERSION-libraries.sha256`,
+covers them all. To build them and run the example against them:
 
 ```sh
-./gradlew stageLibraries                         # build/maven, unsigned without a key
+./gradlew stageLibraries                         # build/libraries
 ./gradlew -p examples/library run -Pstaged
 ```
-
-A repository administrator sets it up once:
-
-1. Create an account on [central.sonatype.com](https://central.sonatype.com) and add the
-   namespace `io.fginc`. It gives a TXT record to add to the DNS of `fginc.io`. Then verify it.
-2. Generate a user token on the [account page](https://central.sonatype.com/account).
-3. Create a signing key and publish its public half. Keep a backup of the private one.
-
-   ```sh
-   gpg --quick-gen-key "syncr releases" rsa4096 sign 5y
-   gpg --keyserver keyserver.ubuntu.com --send-keys FINGERPRINT
-   ```
-4. In the GitHub environment `maven-central`, which only tags matching `v*` may use, store the
-   four secrets there. Each command asks for its value, except the key, which it reads from GnuPG.
-
-   ```sh
-   gh secret set MAVEN_CENTRAL_USERNAME --env maven-central
-   gh secret set MAVEN_CENTRAL_PASSWORD --env maven-central
-   gpg --armor --export-secret-keys FINGERPRINT | gh secret set MAVEN_SIGNING_KEY --env maven-central
-   gh secret set MAVEN_SIGNING_PASSWORD --env maven-central
-   gh variable set SYNCR_MAVEN_CENTRAL --body true
-   ```
-
-If the job fails before the upload, run it again. If Maven Central refuses the files, it says why
-and publishes nothing.
 
 ## Verify before installing
 
