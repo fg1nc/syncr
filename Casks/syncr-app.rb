@@ -1,6 +1,6 @@
 cask "syncr-app" do
   version "0.3.0"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  sha256 "56265626cdc9a5221667878566454ab4172bcda0e7f1967737130d5b580af86e"
 
   url "https://github.com/fg1nc/syncr/releases/download/v0.3.0/syncr-0.3.0-macos-aarch64-app.zip"
   name "syncr"
