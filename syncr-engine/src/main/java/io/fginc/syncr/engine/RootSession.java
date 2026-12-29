@@ -102,6 +102,7 @@ public final class RootSession implements AutoCloseable {
                         }
                         refusal = refused;
                         listener.published(ws, outcome);
+                        if (outcome.published()) deliverSoon();
                     }
 
                     @Override
@@ -150,6 +151,14 @@ public final class RootSession implements AutoCloseable {
         this.peer = ws.retainedStore().isPresent()
                 ? Optional.of(new PeerReplicator(ws, lock, listener, pause))
                 : Optional.empty();
+    }
+
+    /**
+     * A folder with both direct devices and a storage commits locally first. The storage is owed
+     * that commit, and the device may go to sleep before the next scheduled pass.
+     */
+    private void deliverSoon() {
+        if (BackendDelivery.applies(ws)) remote.deliverSoon();
     }
 
     public interface Listener {

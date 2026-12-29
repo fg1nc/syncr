@@ -393,6 +393,10 @@ def render():
       "Unavailable tokens can short-circuit the pass; token granularity and server collection metadata can miss a change, "
       "so probes cannot replace the full scan. With a working token, a change triggers full discovery immediately.")
     w()
+    w("A local commit in a folder with both direct devices and a storage is delivered at once, outside this schedule. "
+      "That adds no discovery: it costs the check that the repository has not moved to a new epoch, which every publication "
+      "makes, plus the reads and writes of the delivery.")
+    w()
     w("| Provider | One unchanged probe/wait | Estimated bytes |")
     w("| --- | --- | ---: |")
     w("| filesystem | 8 local stat calls | 0 network B |")
