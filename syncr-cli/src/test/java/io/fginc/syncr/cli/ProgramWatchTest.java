@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -99,5 +100,23 @@ class ProgramWatchTest {
         assertTrue(ProgramWatch.awaitsApproval("0181;65f00000;Homebrew Cask;UUID"));
         assertFalse(ProgramWatch.awaitsApproval("01c1;65f00000;Homebrew Cask;UUID"));
         assertTrue(ProgramWatch.awaitsApproval("not a quarantine value"));
+    }
+
+    @Test
+    @EnabledOnOs(OS.MAC)
+    void aDownloadIsTakenUpOnceItIsApproved() throws Exception {
+        Path program = Files.writeString(dir.resolve("syncr"), "1.0.0");
+        ProgramWatch watch = new ProgramWatch(program, "1.0.0", ProgramWatchTest::version);
+        Files.writeString(program, "2.0.0");
+        quarantine(program, "0181");
+        for (int i = 0; i < 4; i++) assertEquals(ProgramWatch.Seen.SAME, watch.look());
+        quarantine(program, "01c1");
+        assertEquals(ProgramWatch.Seen.REPLACED, watch.look());
+    }
+
+    private static void quarantine(Path file, String flags) throws Exception {
+        String value = flags + ";65f00000;Homebrew Cask;";
+        var write = new ProcessBuilder("/usr/bin/xattr", "-w", "com.apple.quarantine", value, file.toString());
+        assertEquals(0, write.inheritIO().start().waitFor());
     }
 }

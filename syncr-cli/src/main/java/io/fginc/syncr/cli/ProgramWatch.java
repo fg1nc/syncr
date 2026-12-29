@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.UserDefinedFileAttributeView;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
@@ -52,6 +51,7 @@ final class ProgramWatch {
     private Identity candidate;
     private int failures;
     private long missing;
+    private Object unapproved;
 
     ProgramWatch(Path program, String version, Function<Path, Optional<String>> versionOf) {
         this.program = program;
@@ -78,7 +78,7 @@ final class ProgramWatch {
             failures = 0;
             return Seen.SAME;
         }
-        if (awaitsApproval(program)) return Seen.SAME;
+        if (awaitsApproval()) return Seen.SAME;
         Optional<String> found = versionOf.apply(program);
         if (found.isEmpty() && ++failures < ATTEMPTS) return Seen.SAME;
         current = seen;
@@ -99,18 +99,26 @@ final class ProgramWatch {
     /**
      * Whether macOS still has to ask the person about this download. Running it from here would
      * put up that question, or a refusal, out of nowhere; opening the app is what answers it.
+     * An approval changes the file's status time, so the attribute is read again only then.
      */
-    private static boolean awaitsApproval(Path program) {
-        UserDefinedFileAttributeView view = Files.getFileAttributeView(program, UserDefinedFileAttributeView.class);
-        if (view == null) return false;
+    private boolean awaitsApproval() {
         try {
-            String name = "com.apple.quarantine";
-            if (!view.list().contains(name)) return false;
-            var value = java.nio.ByteBuffer.allocate(view.size(name));
-            view.read(name, value);
-            return awaitsApproval(new String(value.array(), StandardCharsets.UTF_8));
-        } catch (IOException | RuntimeException unreadable) {
+            Object status = Files.getAttribute(program, "unix:ctime");
+            if (status.equals(unapproved)) return true;
+            unapproved = null;
+            Process read = new ProcessBuilder("/usr/bin/xattr", "-p", "com.apple.quarantine", program.toString())
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            read.getOutputStream().close();
+            String quarantine = new String(read.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (read.waitFor() != 0 || !awaitsApproval(quarantine)) return false;
+            unapproved = status;
+            return true;
+        } catch (IOException | UnsupportedOperationException | IllegalArgumentException elsewhere) {
             return false;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return true;
         }
     }
 
