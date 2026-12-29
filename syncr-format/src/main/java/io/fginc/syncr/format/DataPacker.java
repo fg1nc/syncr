@@ -66,7 +66,7 @@ public final class DataPacker implements AutoCloseable {
         }
     }
 
-    /** The same path's direct parent and an uncached read of its objects on the destination. */
+    /** The author's own earlier version of the same path and an uncached read of its objects on the destination. */
     public record Previous(FileManifest manifest, ObjectFetcher fetcher) {}
 
     private final Set<ObjectRef> reused = new HashSet<>();

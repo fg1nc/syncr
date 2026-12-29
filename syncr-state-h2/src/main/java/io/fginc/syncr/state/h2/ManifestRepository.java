@@ -1,5 +1,7 @@
 package io.fginc.syncr.state.h2;
 
+import io.fginc.syncr.model.ActorId;
+import io.fginc.syncr.model.RepositoryPath;
 import io.fginc.syncr.model.VersionId;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -7,8 +9,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * The object addresses behind a file version, in order. Stored as plain
@@ -68,6 +73,46 @@ public final class ManifestRepository {
             }
         }
         return out;
+    }
+
+    /**
+     * The actor's latest version of the path whose objects the actor uploaded itself: it has a manifest
+     * and shares no object with another actor's version of the path. Objects are borrowed along one path
+     * only, so the versions of this path are enough to tell.
+     */
+    public Optional<VersionId> latestOwned(RepositoryPath path, ActorId actor) throws SQLException {
+        List<VersionId> own = new ArrayList<>();
+        try (PreparedStatement p =
+                c.prepareStatement("SELECT id FROM version WHERE path = ? AND actor_id = ? ORDER BY seq DESC")) {
+            p.setString(1, path.value());
+            p.setString(2, actor.value());
+            try (ResultSet rs = p.executeQuery()) {
+                while (rs.next()) {
+                    own.add(new VersionId(rs.getString(1)));
+                }
+            }
+        }
+        if (own.isEmpty()) {
+            return Optional.empty();
+        }
+        Set<String> foreign = new HashSet<>();
+        try (PreparedStatement p = c.prepareStatement("SELECT DISTINCT o.object_name FROM version v "
+                + "JOIN version_object o ON o.version_id = v.id WHERE v.path = ? AND v.actor_id <> ?")) {
+            p.setString(1, path.value());
+            p.setString(2, actor.value());
+            try (ResultSet rs = p.executeQuery()) {
+                while (rs.next()) {
+                    foreign.add(rs.getString(1));
+                }
+            }
+        }
+        for (VersionId id : own) {
+            List<Entry> entries = load(id);
+            if (!entries.isEmpty() && entries.stream().noneMatch(e -> foreign.contains(e.objectName()))) {
+                return Optional.of(id);
+            }
+        }
+        return Optional.empty();
     }
 
     Map<VersionId, List<Entry>> all() throws SQLException {
