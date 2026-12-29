@@ -830,7 +830,8 @@ come to depend on the libraries, Maven Central can be used again under the same 
 
 ## ADR-096 — A device gives up only what it uploaded itself
 
-Status: Proposed. Physical deletion stays disabled, and nothing below is implemented.
+Status: Accepted 2026-12-29, not implemented yet. Physical deletion stays disabled until the
+steps below are in place.
 
 A repository only grows. Every commit and checkpoint is a root, so the collector finds only the
 remains of failed uploads. [SYN-031](security/SYN-031.md) refuses deletion because no listing is
