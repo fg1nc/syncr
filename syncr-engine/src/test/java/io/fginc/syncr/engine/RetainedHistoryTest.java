@@ -400,7 +400,7 @@ class RetainedHistoryTest {
             assertEquals(3, page.through());
             assertFalse(page.done());
             new Checkpoints(ws).write();
-            new Checkpoints(ws).write();
+            assertEquals(0, new Checkpoints(ws).write().orElseThrow().objects(), "nothing new to cover");
             var next = store.inventory(generation, page.next(), page.through(), 128, 65_536);
             assertEquals(2, next.entries().size());
             assertTrue(next.done());
@@ -620,7 +620,7 @@ class RetainedHistoryTest {
         }
         try (Workspace ws = Workspace.openPeer(root, "changed passphrase".toCharArray())) {
             assertEquals(2, ws.epoch());
-            assertEquals(1, new Checkpoints(ws).write().orElseThrow().versions());
+            assertEquals(1, new Checkpoints(ws).available().size(), "the checkpoint of the former epoch");
             var store = ws.retainedStore().orElseThrow();
             var control =
                     store.presence(new ObjectKey("membership", "0000000002")).orElseThrow();

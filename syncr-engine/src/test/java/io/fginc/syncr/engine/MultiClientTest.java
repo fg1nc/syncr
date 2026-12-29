@@ -243,7 +243,7 @@ class MultiClientTest {
             set.uploadOrder()
                     .forEach(o -> wa.provider()
                             .put(new io.fginc.syncr.storage.spi.ObjectKey(o.namespace(), o.name()), o.bytes()));
-            // A commit named 7 whose records carry dot 8: dot mismatch.
+            // A commit named 2 whose records carry dot 8: dot mismatch.
             Version mismatched = io.fginc.syncr.model.Operations.create(
                     new io.fginc.syncr.model.VersionId(Identifier.random(io.fginc.syncr.crypto.RandomSource.secure())
                             .encoded()),
@@ -257,7 +257,7 @@ class MultiClientTest {
                             repoId,
                             1,
                             wa.actor(),
-                            7,
+                            2,
                             java.util.Optional.of(wa.reader()
                                     .readCommit(wa.fetcher(), wa.actor(), 1)
                                     .wireHash()),
@@ -275,10 +275,10 @@ class MultiClientTest {
                     wb.state().transaction(tx -> tx.commitLog().all());
             assertEquals(3, log.size());
             assertEquals(CommitLog.State.INDEXED, log.get(0).state());
-            assertEquals(CommitLog.State.INVALID, log.get(1).state(), "fork");
-            assertTrue(log.get(1).detail().contains("fork"), log.get(1).detail());
-            assertEquals(CommitLog.State.INVALID, log.get(2).state(), "dot mismatch");
-            assertTrue(log.get(2).detail().contains("carries dot"), log.get(2).detail());
+            assertEquals(CommitLog.State.INVALID, log.get(2).state(), "fork");
+            assertTrue(log.get(2).detail().contains("fork"), log.get(2).detail());
+            assertEquals(CommitLog.State.INVALID, log.get(1).state(), "dot mismatch");
+            assertTrue(log.get(1).detail().contains("carries dot"), log.get(1).detail());
             assertFalse(new Indexer(wb).snapshot().histories().containsKey(new RepositoryPath("forged.txt")));
             assertEquals(0, new Indexer(wb).poll().indexed(), "quarantined commits are not retried");
         }

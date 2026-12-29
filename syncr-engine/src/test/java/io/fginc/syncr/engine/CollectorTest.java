@@ -130,7 +130,8 @@ class CollectorTest {
             assertEquals(5, dry.checkpointsWalked());
             assertThrows(EngineException.class, () -> collector.run(true));
             assertEquals(5, new Checkpoints(wa).available().size(), "every checkpoint remains");
-            assertEquals(5, new Checkpoints(wa).available().getFirst().commitsCovered(), "and the best is the newest");
+            assertEquals(
+                    5, new Checkpoints(wa).available().getFirst().checkpoint().lastSeq(), "the newest comes first");
             Collector.Report next = collector.run(false);
             assertEquals(0, next.candidates(), "every retained checkpoint remains a root: " + next);
             assertEquals(next.objectsOnStore() - next.reachable(), next.candidates());

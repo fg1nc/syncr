@@ -215,7 +215,9 @@ public final class Changeset {
         } else if (pageKind == LEAF) {
             for (int i = 0; i < count; i++) {
                 RecordCodec.Encoded encoded = RecordCodec.decode(in);
-                if (encoded.version().kind() == Kind.FILE) {
+                if (encoded.version().kind() == Kind.FILE && !encoded.contentKept()) {
+                    out.add(ChangesetRecord.withoutContent(encoded.version()));
+                } else if (encoded.version().kind() == Kind.FILE) {
                     List<ManifestEntry> entries = ManifestPages.read(encoded, fetcher, sealer);
                     out.add(ChangesetRecord.of(
                             encoded.version(), new FileManifest(encoded.fileLength(), encoded.digest(), entries)));

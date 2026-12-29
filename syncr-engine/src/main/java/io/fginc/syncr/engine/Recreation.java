@@ -125,7 +125,7 @@ public final class Recreation {
             for (Version v : chosen) {
                 if (v.kind() == Kind.FILE && index.manifests().get(v.id()) == null) {
                     skipped++;
-                    notes.add(e.getKey() + ": version " + v.id() + " has no manifest here; not exported");
+                    notes.add(e.getKey() + ": version " + v.id() + " has no content any more; not exported");
                     continue;
                 }
                 versions++;
@@ -220,7 +220,7 @@ public final class Recreation {
             for (Map.Entry<RepositoryPath, PathHistory> e : new java.util.TreeMap<>(index.histories()).entrySet()) {
                 for (Version v : selected(e.getValue(), headsOnly)) {
                     if (v.kind() == Kind.FILE && index.manifests().get(v.id()) == null) {
-                        notes.add(e.getKey() + ": version " + v.id() + " has no manifest here; not exported");
+                        notes.add(e.getKey() + ": version " + v.id() + " has no content any more; not exported");
                         continue;
                     }
                     selectedIds.add(v.id());

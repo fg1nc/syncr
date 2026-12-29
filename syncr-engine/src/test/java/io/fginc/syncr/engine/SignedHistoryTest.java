@@ -70,7 +70,7 @@ class SignedHistoryTest {
     private static byte[] withUnknownFeature(Workspace author, ObjectKey key, byte[] wire) {
         byte[] payload = author.sealer().open(ObjectKind.COMMIT, key.namespace(), key.name(), wire);
         byte[] record = SignedRecord.open(ObjectKind.COMMIT, payload).record();
-        ByteBuffer.wrap(record).putInt(18, 1);
+        ByteBuffer.wrap(record).putInt(18, 2);
         return author.sealer()
                 .sealAt(
                         ObjectKind.COMMIT,
@@ -85,7 +85,8 @@ class SignedHistoryTest {
         try (Workspace victim = init("victim");
                 Workspace intruder = connect("intruder", victim.config().repoId());
                 Workspace reader = connect("reader", victim.config().repoId())) {
-            SealedObject page = intruder.sealer().seal(ObjectKind.CHANGESET, new byte[] {1, 0, 0, 0, 0});
+            SealedObject page =
+                    intruder.sealer().forAuthor(victim.actor()).seal(ObjectKind.CHANGESET, new byte[] {1, 0, 0, 0, 0});
             Commit commit = new Commit(
                     victim.config().repoId(),
                     1,

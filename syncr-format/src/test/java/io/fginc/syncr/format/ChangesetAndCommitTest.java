@@ -195,7 +195,7 @@ class ChangesetAndCommitTest {
                 "same bytes under another name fail");
 
         byte[] withFlag = set.record().encode();
-        withFlag[16 + 2 + 3] = 1;
+        withFlag[16 + 2 + 3] |= 2;
         assertThrows(FormatException.class, () -> Commit.decode(withFlag));
         assertEquals(set.record(), Commit.decode(set.record().encode()));
     }

@@ -10,7 +10,6 @@ import io.fginc.syncr.crypto.RandomSource;
 import io.fginc.syncr.format.ChangesetRecord;
 import io.fginc.syncr.format.Checkpoint;
 import io.fginc.syncr.format.MembershipRecord;
-import io.fginc.syncr.format.ObjectSealer;
 import io.fginc.syncr.format.RecreatedRecord;
 import io.fginc.syncr.format.RepositoryWriter;
 import io.fginc.syncr.format.Sha256;
@@ -68,7 +67,7 @@ class EngineSecurityTest {
             publish(ws, "file.txt");
             Checkpoints.Written checkpoint = new Checkpoints(ws).write().orElseThrow();
             ObjectKey root =
-                    new ObjectKey(Checkpoint.namespace(checkpoint.actor()), ObjectSealer.commitName(checkpoint.seq()));
+                    new ObjectKey(Checkpoint.namespace(checkpoint.actor()), Checkpoint.name(checkpoint.number()));
             byte[] corrupt = ws.provider().getBytes(root, Corpus.SIZE.b());
             corrupt[corrupt.length - 1] ^= 1;
             // The provider returns a corrupt authenticated root while leaving its pages present.
@@ -118,7 +117,7 @@ class EngineSecurityTest {
     }
 
     @Test
-    void checkpointVersionsMustBeInsideTheConfirmedFrontier() throws IOException {
+    void checkpointVersionsMustBeInsideTheHistoryItCovers() throws IOException {
         try (Workspace a = init("a")) {
             publish(a, "honest.txt");
             Version outside = Operations.createDirectory(
@@ -133,17 +132,16 @@ class EngineSecurityTest {
                             .writeCheckpoint(
                                     a.config().repoId(),
                                     a.epoch(),
-                                    a.actor(),
-                                    99,
-                                    List.of(new Checkpoint.Frontier(a.actor(), 1, hash)),
+                                    1,
+                                    Optional.empty(),
+                                    1,
+                                    hash,
                                     List.of(ChangesetRecord.of(outside)),
                                     0));
             try (Workspace fresh = connect("fresh", a.config().repoId())) {
                 List<String> notes = new ArrayList<>();
-                assertTrue(new Checkpoints(fresh).restoreIfFresh(notes).isEmpty());
-                assertTrue(
-                        notes.stream().anyMatch(n -> n.contains("outside its authenticated frontier")),
-                        notes.toString());
+                assertFalse(new Checkpoints(fresh).adoptIfFresh(notes));
+                assertTrue(notes.stream().anyMatch(n -> n.contains("outside the history it covers")), notes.toString());
                 assertTrue(new Indexer(fresh).snapshot().histories().isEmpty());
                 assertTrue(fresh.state().transaction(tx -> tx.commitLog().all()).isEmpty());
             }
@@ -152,7 +150,7 @@ class EngineSecurityTest {
 
     @Test
     @Timeout(30)
-    void checkpointFrontierExpansionIsBoundedBeforeAllocatingLocalRows() throws IOException {
+    void theCommitsACheckpointCoversAreBoundedBeforeAllocatingLocalRows() throws IOException {
         try (Workspace a = init("a")) {
             upload(
                     a,
@@ -160,16 +158,16 @@ class EngineSecurityTest {
                             .writeCheckpoint(
                                     a.config().repoId(),
                                     a.epoch(),
-                                    a.actor(),
-                                    99,
-                                    List.of(new Checkpoint.Frontier(
-                                            a.actor(), Long.MAX_VALUE, Sha256.of(new byte[] {1}))),
+                                    1,
+                                    Optional.empty(),
+                                    Long.MAX_VALUE,
+                                    Sha256.of(new byte[] {1}),
                                     List.of(),
                                     0));
             try (Workspace fresh = connect("fresh", a.config().repoId())) {
                 List<String> notes = new ArrayList<>();
-                assertTrue(new Checkpoints(fresh).restoreIfFresh(notes).isEmpty());
-                assertTrue(notes.stream().anyMatch(n -> n.contains("bounded adoption limit")), notes.toString());
+                assertFalse(new Checkpoints(fresh).adoptIfFresh(notes));
+                assertTrue(notes.stream().anyMatch(n -> n.contains("covers more than")), notes.toString());
                 assertTrue(fresh.state().transaction(tx -> tx.commitLog().all()).isEmpty());
             }
         }
@@ -290,15 +288,16 @@ class EngineSecurityTest {
                             .writeCheckpoint(
                                     a.config().repoId(),
                                     a.epoch(),
-                                    a.actor(),
-                                    99,
-                                    List.of(new Checkpoint.Frontier(a.actor(), 1, hash)),
+                                    1,
+                                    Optional.empty(),
+                                    1,
+                                    hash,
                                     List.of(ChangesetRecord.of(unsafe)),
                                     0));
             try (Workspace fresh = connect("fresh", a.config().repoId())) {
                 List<String> notes = new ArrayList<>();
-                assertTrue(new Checkpoints(fresh).restoreIfFresh(notes).isEmpty());
-                assertTrue(notes.stream().anyMatch(n -> n.contains("unsafe repository path")), notes.toString());
+                assertFalse(new Checkpoints(fresh).adoptIfFresh(notes));
+                assertTrue(notes.stream().anyMatch(n -> n.contains("reserved local state")), notes.toString());
                 assertTrue(fresh.state().transaction(tx -> tx.commitLog().all()).isEmpty());
                 assertTrue(new Indexer(fresh).snapshot().histories().isEmpty());
             }

@@ -92,16 +92,14 @@ public final class Collector {
         Checkpoints.Scan checkpointScan = new Checkpoints(ws).scan();
         unreadable += checkpointScan.unreadable();
         notes.addAll(checkpointScan.notes());
-        List<Checkpoints.Available> all = checkpointScan.available();
-        for (Checkpoints.Available a : all) {
+        for (var root : checkpointScan.roots().entrySet()) {
             try {
-                Changeset.references(a.checkpoint().changesetRoot(), ws.fetcher(), ws.sealer())
+                Changeset.references(root.getValue(), ws.fetcher(), ws.sealer())
                         .forEach(ref -> reachable.add(key(ref)));
                 checkpoints++;
             } catch (FormatException | StorageException e) {
                 unreadable++;
-                notes.add("checkpoint " + a.actor().encoded().substring(0, 6) + "/" + a.seq() + " not fully readable: "
-                        + e.getMessage());
+                notes.add(root.getKey() + " not fully readable: " + e.getMessage());
             }
         }
         return new Marked(reachable, commits, checkpoints, unreadable, notes);

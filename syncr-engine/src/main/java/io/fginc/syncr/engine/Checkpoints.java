@@ -2,61 +2,93 @@ package io.fginc.syncr.engine;
 
 import io.fginc.syncr.crypto.FormatException;
 import io.fginc.syncr.crypto.Identifier;
+import io.fginc.syncr.format.Changeset;
 import io.fginc.syncr.format.ChangesetRecord;
 import io.fginc.syncr.format.Checkpoint;
-import io.fginc.syncr.format.FileManifest;
+import io.fginc.syncr.format.ObjectRef;
+import io.fginc.syncr.format.ObjectSealer;
+import io.fginc.syncr.format.RepositoryReader;
 import io.fginc.syncr.format.RepositoryWriter;
-import io.fginc.syncr.format.SealedObject;
 import io.fginc.syncr.format.Sha256;
 import io.fginc.syncr.model.ActorId;
+import io.fginc.syncr.model.InconsistentHistoryException;
 import io.fginc.syncr.model.Kind;
 import io.fginc.syncr.model.PathHistory;
 import io.fginc.syncr.model.RepositoryPath;
 import io.fginc.syncr.model.Version;
+import io.fginc.syncr.model.VersionId;
+import io.fginc.syncr.state.h2.AuthorHistory;
 import io.fginc.syncr.state.h2.CommitLog;
 import io.fginc.syncr.state.h2.ManifestRepository;
 import io.fginc.syncr.storage.spi.FailureKind;
 import io.fginc.syncr.storage.spi.ListPage;
 import io.fginc.syncr.storage.spi.ObjectKey;
 import io.fginc.syncr.storage.spi.StorageException;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
- * Checkpoints (SYN-026): a client with a complete view writes an anchor, a
- * fresh client adopts the best valid one and indexes only the commits above
- * its frontier. Validation is against the repository itself, never a
- * pointer: every frontier commit must exist with the stated wire hash, and
- * every version comes out of authenticated objects. Nothing is pruned by a
- * checkpoint; the usual replay continues on top of it.
+ * Checkpoints (SYN-026). Every device writes its own: the record of each
+ * version it published, up to one of its commits. A client reads it in place
+ * of the commits it covers, when it has indexed nothing yet or when the
+ * storage no longer holds a commit that a later one follows.
+ *
+ * <p>A checkpoint speaks for its author alone and is signed by it. It is
+ * checked against what this device already knows of that author, and refused
+ * as a whole when anything differs. The commits it covers stay on the
+ * storage, so a refused one costs a longer replay and nothing else.
  */
 public final class Checkpoints {
 
-    /** How many commits a client may index beyond the best checkpoint before it writes a new one. */
+    /** How many commits a device publishes before its next checkpoint is due. */
     public static final int COMMITS_BETWEEN_CHECKPOINTS = 50;
 
-    /** Adoption expands covered sequence numbers into local rows; larger anchors fall back to normal replay. */
+    /** Adoption writes one local row per covered commit; a longer history is replayed instead. */
     static final long MAX_COVERED_COMMITS = 100_000;
 
-    record Scan(List<Available> available, int unreadable, List<String> notes) {}
+    /** Every checkpoint on the storage, those of syncr 0.4 included, for a walk over what is still in use. */
+    record Scan(List<Available> available, Map<ObjectKey, ObjectRef> roots, int unreadable, List<String> notes) {}
 
-    public record Written(Identifier actor, long seq, int versions, int actors, int objects) {}
+    /** {@code objects} is zero when the latest checkpoint already covered everything this device published. */
+    public record Written(Identifier actor, long number, long lastSeq, int versions, int objects) {}
 
-    public record Restored(Identifier actor, long seq, int versions, int commitsCovered) {}
+    public record Available(Checkpoint checkpoint, String wireHash) {}
 
-    /** A checkpoint on the store and how much of the commit history it covers. */
-    public record Available(Identifier actor, long seq, Checkpoint checkpoint, long commitsCovered) {}
+    /** A valid checkpoint with its versions, ready to be indexed. */
+    private record Candidate(ActorId author, Checkpoint checkpoint, String wireHash, List<ChangesetRecord> records) {
+        String label() {
+            return Checkpoints.label(checkpoint.subject(), checkpoint.number());
+        }
+    }
+
+    /** Why a checkpoint cannot stand in for the commits it covers. */
+    private static final class Refused extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        Refused(String why) {
+            super(why);
+        }
+    }
 
     private final Workspace ws;
 
     public Checkpoints(Workspace ws) {
         this.ws = ws;
+    }
+
+    private static String label(Identifier subject, long number) {
+        return subject.encoded().substring(0, 6) + "/" + number;
     }
 
     /**
@@ -71,390 +103,552 @@ public final class Checkpoints {
             byActor.computeIfAbsent(e.actor(), a -> new ArrayList<>()).add(e);
         }
         Map<ActorId, CommitLog.Entry> out = new LinkedHashMap<>();
-        byActor.forEach((actor, entries) -> {
-            entries.sort(Comparator.comparingLong(CommitLog.Entry::seq));
-            CommitLog.Entry last = null;
-            for (CommitLog.Entry e : entries) {
-                if (e.state() != CommitLog.State.INDEXED) {
-                    break;
-                }
-                if (e.wireHash().isPresent()) {
-                    last = e;
-                }
-            }
-            if (last != null) {
-                out.put(actor, last);
-            }
-        });
+        byActor.forEach((actor, entries) -> last(entries).ifPresent(last -> out.put(actor, last)));
         return out;
     }
 
-    /** Writes the indexed history covered by the frontier; returns empty when there is nothing to anchor. */
+    /** {@code entries} is one actor's log, lowest sequence first. */
+    private static Optional<CommitLog.Entry> last(List<CommitLog.Entry> entries) {
+        CommitLog.Entry last = null;
+        for (CommitLog.Entry e : entries) {
+            if (e.state() != CommitLog.State.INDEXED) {
+                break;
+            }
+            if (e.wireHash().isPresent()) {
+                last = e;
+            }
+        }
+        return Optional.ofNullable(last);
+    }
+
+    private Optional<CommitLog.Entry> lastPublished() {
+        return last(ws.state().reader().commits(ws.actorId()));
+    }
+
+    private AuthorHistory.Entry known(ActorId author) {
+        return ws.state().transaction(tx -> tx.authors().get(author));
+    }
+
+    /** True when this device published many commits since its latest checkpoint. Reads local state only. */
+    public boolean due() {
+        long covered = known(ws.actorId())
+                .checkpoint()
+                .map(AuthorHistory.Checkpoint::lastSeq)
+                .orElse(0L);
+        return lastPublished().map(CommitLog.Entry::seq).orElse(0L) - covered >= COMMITS_BETWEEN_CHECKPOINTS;
+    }
+
+    /** Writes a checkpoint when {@link #due()}; the daemon calls this after it published. */
+    public Optional<Written> writeIfDue() {
+        return due() ? write() : Optional.empty();
+    }
+
+    /**
+     * Writes this device's next checkpoint, up to its last published commit; empty when it published nothing.
+     * One that was interrupted is finished first, with the bytes it had already prepared.
+     */
     public Optional<Written> write() {
         new Members(ws).requireCurrent();
-        // A checkpoint is named after the last reserved sequence, which must not be handed out again.
-        new Publisher(ws).releaseUnfrozen();
-        Map<ActorId, CommitLog.Entry> frontier = frontier();
-        if (frontier.isEmpty()) {
+        Optional<CommitLog.Entry> last = lastPublished();
+        if (last.isEmpty()) {
             return Optional.empty();
         }
-        List<Checkpoint.Frontier> entries = new ArrayList<>();
-        frontier.forEach((actor, e) -> entries.add(new Checkpoint.Frontier(
-                Identifier.parse(actor.value()),
-                e.seq(),
-                Sha256.fromHex(e.wireHash().orElseThrow()))));
-        List<ChangesetRecord> records = ws.state().transaction(tx -> {
+        Optional<AuthorHistory.Checkpoint> before = known(ws.actorId()).checkpoint();
+        try {
+            long number = before.isPresent() ? before.get().number() + 1 : firstNumber();
+            Spool spool = spool(number);
+            Optional<List<Spool.Item>> frozen = spool.read();
+            if (frozen.isEmpty()) {
+                if (before.filter(b -> b.lastSeq() >= last.get().seq()).isPresent()) {
+                    return Optional.of(
+                            new Written(ws.actor(), number - 1, before.get().lastSeq(), 0, 0));
+                }
+                requireUnused(new ObjectKey(Checkpoint.namespace(ws.actor()), Checkpoint.name(number)));
+                long next = ws.state().lastReserved() + 1;
+                requireUnused(
+                        new ObjectKey(ObjectSealer.commitNamespace(ws.actor(), next), ObjectSealer.commitName(next)));
+                RepositoryWriter.CheckpointSet set = ws.writer()
+                        .writeCheckpoint(
+                                ws.config().repoId(),
+                                ws.descriptor().epoch(),
+                                number,
+                                before.map(b -> Sha256.fromHex(b.wireHash())),
+                                last.get().seq(),
+                                Sha256.fromHex(last.get().wireHash().orElseThrow()),
+                                ownRecords(last.get().seq()),
+                                System.currentTimeMillis());
+                spool.discard();
+                if (ws.retainedStore().isPresent()) {
+                    ws.retainedStore()
+                            .get()
+                            .checkCaptureSpace(Math.multiplyExact(
+                                    (long) set.uploadOrder().size(),
+                                    ws.config().size().b()));
+                }
+                spool.freeze(set.uploadOrder());
+                frozen = spool.read();
+            }
+            Written written = publish(number, before, frozen.orElseThrow());
+            spool.discard();
+            return Optional.of(written);
+        } catch (IOException e) {
+            throw new EngineException(
+                    "checkpoint not written, what was prepared is kept; free some disk space and run it again", e);
+        }
+    }
+
+    private Spool spool(long number) {
+        return new Spool(
+                Config.stateDirectory(ws.root())
+                        .resolve("checkpoints")
+                        .resolve(ws.actor().encoded()),
+                number,
+                ws.retainedStore().isPresent());
+    }
+
+    /**
+     * The number of the first checkpoint: the one being prepared if there is one, else one. Names that syncr
+     * 0.4 used under this device's identity are never written again, so it comes after those.
+     */
+    private long firstNumber() throws IOException {
+        long highest = 0;
+        for (long number : numbers(ws.actor())) {
+            highest = Math.max(highest, number);
+        }
+        if (highest > 0) {
+            if (spool(highest).read().isPresent()) return highest;
+            if (ws.reader()
+                    .readCheckpoint(ws.fetcher(), ws.actor(), highest)
+                    .checkpoint()
+                    .isPresent()) {
+                throw unknownRecord(new ObjectKey(Checkpoint.namespace(ws.actor()), Checkpoint.name(highest)));
+            }
+        }
+        long number = highest + 1;
+        // The retained store can hold a checkpoint that was interrupted before it was offered to anyone.
+        while (ws.retainedStore().isPresent()
+                && ws.retainedStore()
+                        .get()
+                        .presence(new ObjectKey(Checkpoint.namespace(ws.actor()), Checkpoint.name(number)))
+                        .isPresent()
+                && spool(number).read().isEmpty()) {
+            number++;
+        }
+        return number;
+    }
+
+    /** A record under a name this device has yet to use was written by it, before its state went back in time. */
+    private void requireUnused(ObjectKey key) {
+        if (ws.retainedStore().isPresent()) {
+            if (ws.retainedStore().get().presence(key).isPresent()) throw unknownRecord(key);
+            return;
+        }
+        try {
+            ws.provider().getBytes(key, ws.config().size().b());
+        } catch (StorageException e) {
+            if (e.kind() == FailureKind.NOT_FOUND) return;
+            throw e;
+        }
+        throw unknownRecord(key);
+    }
+
+    private static EngineException unknownRecord(ObjectKey key) {
+        return new EngineException("this device published " + key
+                + " and does not remember it, so its local state is older than its history; nothing was written."
+                + " Run 'syncr repo rebuild <folder> --force' to continue under a new identity (its files stay)");
+    }
+
+    private List<ChangesetRecord> ownRecords(long lastSeq) {
+        ActorId self = ws.actorId();
+        return ws.state().transaction(tx -> {
             List<ChangesetRecord> out = new ArrayList<>();
             for (RepositoryPath path : tx.versions().paths()) {
-                PathHistory history = tx.versions().history(path);
-                for (Version v : history.versions()) {
-                    CommitLog.Entry bound = frontier.get(v.dot().actor());
-                    if (bound == null || v.dot().sequence() > bound.seq()) {
-                        continue; // commits beyond the frontier are replayed after this checkpoint
+                for (Version v : tx.versions().history(path).versions()) {
+                    if (!v.dot().actor().equals(self) || v.dot().sequence() > lastSeq) {
+                        continue;
                     }
-                    if (v.kind() == Kind.FILE) {
-                        List<ManifestRepository.Entry> rows = tx.manifests().load(v.id());
-                        if (rows.isEmpty() && v.content().length() != 0) {
-                            continue; // a version whose manifest never arrived cannot be anchored
-                        }
-                        out.add(ChangesetRecord.of(v, Indexer.fromRows(v, rows)));
-                    } else {
+                    if (v.kind() != Kind.FILE) {
                         out.add(ChangesetRecord.of(v));
+                        continue;
                     }
+                    List<ManifestRepository.Entry> rows = tx.manifests().load(v.id());
+                    out.add(
+                            rows.isEmpty() && v.content().length() != 0
+                                    ? ChangesetRecord.withoutContent(v)
+                                    : ChangesetRecord.of(v, Indexer.fromRows(v, rows)));
                 }
             }
             return out;
         });
-        long seq = ws.state().lastReserved();
-        RepositoryWriter.CheckpointSet set = ws.writer()
-                .writeCheckpoint(
-                        ws.config().repoId(),
-                        ws.descriptor().epoch(),
-                        ws.actor(),
-                        seq,
-                        entries,
-                        records,
-                        System.currentTimeMillis());
-        if (ws.retainedStore().isPresent()) {
-            return Optional.of(retainCheckpoint(set, seq));
-        } else {
-            for (SealedObject object : set.uploadOrder()) {
+    }
+
+    /** Sends the frozen objects, reads the checkpoint back as another device would, then remembers it. */
+    private Written publish(long number, Optional<AuthorHistory.Checkpoint> before, List<Spool.Item> frozen)
+            throws IOException {
+        Spool.Item root = frozen.getLast();
+        if (root.kind() != io.fginc.syncr.crypto.ObjectKind.CHECKPOINT
+                || !root.namespace().equals(Checkpoint.namespace(ws.actor()))
+                || !root.name().equals(Checkpoint.name(number))) {
+            throw new EngineException("the prepared checkpoint is not number " + number + " of this device");
+        }
+        Optional<RetainedStore> store = ws.retainedStore();
+        List<RetainedStore.Ref> closure = new ArrayList<>();
+        for (Spool.Item item : frozen) {
+            ObjectKey key = new ObjectKey(item.namespace(), item.name());
+            if (store.isPresent()) {
+                closure.add(store.get()
+                        .installExact(
+                                key,
+                                ws.config().size().b(),
+                                Sha256.hex(item.hash()),
+                                io.fginc.syncr.storage.spi.ReplayableSource.of(item.file())));
+            } else {
                 ConfirmedWrites.put(
-                        ws.provider(),
-                        new ObjectKey(object.namespace(), object.name()),
-                        object.bytes(),
-                        "checkpoint object " + object.name());
+                        ws.provider(), key, Files.readAllBytes(item.file()), "checkpoint object " + item.name());
             }
         }
-        return Optional.of(new Written(
-                ws.actor(),
-                seq,
-                records.size(),
-                entries.size(),
-                set.uploadOrder().size()));
-    }
-
-    private Written retainCheckpoint(RepositoryWriter.CheckpointSet set, long seq) {
-        RetainedStore store = ws.retainedStore().orElseThrow();
-        Spool spool = new Spool(
-                Config.stateDirectory(ws.root())
-                        .resolve("checkpoint")
-                        .resolve(ws.actor().encoded()),
-                seq,
-                true);
-        try {
-            Optional<List<Spool.Item>> frozen = spool.read();
-            if (frozen.isEmpty()) {
-                spool.discard();
-                store.checkCaptureSpace(Math.multiplyExact(
-                        (long) set.uploadOrder().size(), ws.config().size().b()));
-                spool.freeze(set.uploadOrder());
-                frozen = spool.read();
-            }
-            Spool.Item frozenRoot = frozen.orElseThrow().getLast();
-            if (frozenRoot.kind() != io.fginc.syncr.crypto.ObjectKind.CHECKPOINT
-                    || !frozenRoot.namespace().equals(Checkpoint.namespace(ws.actor()))
-                    || !frozenRoot.name().equals(io.fginc.syncr.format.ObjectSealer.commitName(seq))) {
-                throw new EngineException("frozen checkpoint root differs from its expected author/sequence");
-            }
-            List<RetainedStore.Ref> refs = new ArrayList<>();
-            for (Spool.Item item : frozen.orElseThrow()) {
-                byte[] bytes = java.nio.file.Files.readAllBytes(item.file());
-                ws.sealer().open(item.kind(), item.namespace(), item.name(), bytes);
-                refs.add(store.installExact(
-                        new ObjectKey(item.namespace(), item.name()),
-                        ws.config().size().b(),
-                        Sha256.hex(item.hash()),
-                        io.fginc.syncr.storage.spi.ReplayableSource.of(item.file())));
-            }
-            store.verifyRetained();
-            RetainedStore.Ref root = refs.getLast();
-            Checkpoint checkpoint = ws.reader().readCheckpoint(ws.fetcher(), ws.actor(), seq);
-            if (!checkpoint.repoId().equals(ws.config().repoId())
-                    || checkpoint.epoch() < 1
-                    || checkpoint.epoch() > ws.epoch()) {
-                throw new EngineException("frozen checkpoint belongs to another repository or epoch");
-            }
-            List<ChangesetRecord> records = ws.reader().readCheckpointRecords(ws.fetcher(), checkpoint);
-            if (records.size() != checkpoint.versionCount()) {
-                throw new EngineException("frozen checkpoint version count differs from its authenticated records");
-            }
-            for (ChangesetRecord record : records) {
-                if (record.manifest().isPresent()) {
-                    ws.reader().restore(ws.fetcher(), record.manifest().get(), java.io.OutputStream.nullOutputStream());
-                }
-            }
-            for (var ref :
-                    io.fginc.syncr.format.Changeset.references(checkpoint.changesetRoot(), ws.fetcher(), ws.sealer())) {
-                ws.fetcher().fetchVerified(ref);
-                refs.add(new RetainedStore.Ref(
-                        new ObjectKey(ref.namespace(), ref.name().encoded()),
-                        ws.config().size().b(),
-                        Sha256.hex(ref.hash())));
-            }
-            for (Checkpoint.Frontier entry : checkpoint.frontier()) {
-                ObjectKey key = new ObjectKey(
-                        io.fginc.syncr.format.ObjectSealer.commitNamespace(entry.actor(), entry.seq()),
-                        io.fginc.syncr.format.ObjectSealer.commitName(entry.seq()));
-                var ref = new RetainedStore.Ref(key, ws.config().size().b(), Sha256.hex(entry.wireHash()));
-                store.openExact(ref).close();
-                refs.add(ref);
-            }
-            ws.state().transaction(tx -> {
-                store.advertise(tx, root, refs);
-                // Existing checkpoints include full history/manifests. Preserve its already
-                // retained closure using a database set operation, without an unbounded Java list.
-                try (var p = tx.connection()
-                        .prepareStatement("INSERT INTO retained_dependency(root_offset,namespace,name) "
-                                + "SELECT r.catalog_offset,o.namespace,o.name FROM retained_root r,retained_object o "
-                                + "WHERE r.namespace=? AND r.name=? "
-                                + "AND (o.namespace IN ('meta','membership') OR EXISTS "
-                                + "(SELECT 1 FROM retained_dependency d WHERE d.namespace=o.namespace AND d.name=o.name)) "
-                                + "AND NOT EXISTS (SELECT 1 FROM retained_dependency same WHERE same.root_offset=r.catalog_offset "
-                                + "AND same.namespace=o.namespace AND same.name=o.name)")) {
-                    p.setString(1, root.key().namespace());
-                    p.setString(2, root.key().name());
-                    p.executeUpdate();
-                }
-                return null;
-            });
-            store.acknowledge();
-            // Keep the exact checkpoint bundle: repeat writes at the same frontier
-            // must never reseal its deterministic checkpoint key with different bytes.
-            return new Written(
-                    checkpoint.actor(),
-                    checkpoint.seq(),
-                    records.size(),
-                    checkpoint.frontier().size(),
-                    frozen.orElseThrow().size());
-        } catch (java.io.IOException e) {
-            throw new EngineException(
-                    "retained checkpoint failed; preserve frozen bytes and retry after freeing space", e);
+        RepositoryReader.ReadCheckpoint read = ws.reader().readCheckpoint(ws.fetcher(), ws.actor(), number);
+        Checkpoint checkpoint = read.checkpoint().orElseThrow();
+        if (!checkpoint.repoId().equals(ws.config().repoId())
+                || checkpoint.epoch() > ws.epoch()
+                || !checkpoint.previousHash().map(Sha256::hex).equals(before.map(AuthorHistory.Checkpoint::wireHash))) {
+            throw new EngineException("the prepared checkpoint does not continue the history of this device");
         }
+        int versions =
+                ws.reader().readCheckpointRecords(ws.fetcher(), checkpoint).size();
+        if (store.isPresent()) closure.addAll(retained(store.get(), checkpoint));
+        ws.state().transaction(tx -> {
+            if (store.isPresent()) {
+                RetainedStore.Ref rootRef = closure.get(frozen.size() - 1);
+                store.get().advertise(tx, rootRef, closure);
+            }
+            tx.authors()
+                    .checkpoint(
+                            ws.actorId(),
+                            new AuthorHistory.Checkpoint(number, checkpoint.lastSeq(), Sha256.hex(read.wireHash())));
+            return null;
+        });
+        store.ifPresent(RetainedStore::acknowledge);
+        return new Written(ws.actor(), number, checkpoint.lastSeq(), versions, frozen.size());
     }
 
-    /** Every checkpoint on the store, best first: the one covering the most commits, then the most recent. */
+    /** What a peer needs besides the checkpoint's own pages: its data, the last covered commit, the control records. */
+    private List<RetainedStore.Ref> retained(RetainedStore store, Checkpoint checkpoint) throws IOException {
+        int b = ws.config().size().b();
+        store.verifyRetained();
+        List<RetainedStore.Ref> refs = new ArrayList<>();
+        for (ObjectRef ref : Changeset.references(checkpoint.changesetRoot(), ws.fetcher(), ws.sealer())) {
+            ws.fetcher().fetchVerified(ref);
+            refs.add(new RetainedStore.Ref(
+                    new ObjectKey(ref.namespace(), ref.name().encoded()), b, Sha256.hex(ref.hash())));
+        }
+        RetainedStore.Ref last = new RetainedStore.Ref(
+                new ObjectKey(
+                        ObjectSealer.commitNamespace(ws.actor(), checkpoint.lastSeq()),
+                        ObjectSealer.commitName(checkpoint.lastSeq())),
+                b,
+                Sha256.hex(checkpoint.lastHash()));
+        store.openExact(last).close();
+        refs.add(last);
+        refs.addAll(RetainedClosure.controls(ws, store));
+        return refs;
+    }
+
+    /** Every checkpoint on the storage that covers one author, latest first for each. */
     public List<Available> available() {
         return scan().available();
     }
 
-    /** Collection must see failed roots, even though bootstrap may skip them. */
+    /** Collection must see failed roots, even though adoption may skip them. */
     Scan scan() {
         int unreadable = 0;
         List<String> notes = new ArrayList<>();
         List<Available> out = new ArrayList<>();
-        List<String> actors;
+        Map<ObjectKey, ObjectRef> roots = new LinkedHashMap<>();
+        Set<Identifier> subjects;
         try {
-            actors = listAll(Checkpoint.NAMESPACE).childNamespaces();
+            subjects = subjects();
         } catch (StorageException e) {
-            if (e.kind() == FailureKind.NOT_FOUND) {
-                return new Scan(out, 0, notes);
-            }
-            return new Scan(out, 1, List.of("checkpoint enumeration failed: " + e.getMessage()));
+            return new Scan(out, roots, 1, List.of("checkpoint enumeration failed: " + e.getMessage()));
         }
-        for (String child : actors) {
-            Identifier actor;
+        for (Identifier subject : subjects) {
+            List<Long> numbers;
             try {
-                actor = Identifier.parse(child);
-            } catch (FormatException e) {
-                continue;
-            }
-            List<String> names;
-            try {
-                names = listAll(Checkpoint.namespace(actor)).names();
+                numbers = numbers(subject);
             } catch (StorageException e) {
                 unreadable++;
-                notes.add("checkpoint enumeration failed for " + actor + ": " + e.getMessage());
+                notes.add("checkpoint enumeration failed for " + subject + ": " + e.getMessage());
                 continue;
             }
-            for (String name : names) {
-                long seq;
+            for (long number : numbers) {
                 try {
-                    seq = Long.parseLong(name);
-                } catch (NumberFormatException e) {
-                    continue;
-                }
-                try {
-                    Checkpoint checkpoint = ws.reader().readCheckpoint(ws.fetcher(), actor, seq);
-                    if (!checkpoint.repoId().equals(ws.config().repoId())) {
-                        continue;
-                    }
-                    long covered = 0;
-                    for (Checkpoint.Frontier f : checkpoint.frontier()) {
-                        covered = f.seq() > Long.MAX_VALUE - covered ? Long.MAX_VALUE : covered + f.seq();
-                    }
-                    out.add(new Available(actor, seq, checkpoint, covered));
+                    RepositoryReader.ReadCheckpoint read = ws.reader().readCheckpoint(ws.fetcher(), subject, number);
+                    roots.put(
+                            new ObjectKey(Checkpoint.namespace(subject), Checkpoint.name(number)),
+                            read.changesetRoot());
+                    read.checkpoint()
+                            .filter(c -> c.repoId().equals(ws.config().repoId()))
+                            .ifPresent(c -> out.add(new Available(c, Sha256.hex(read.wireHash()))));
                 } catch (FormatException | StorageException e) {
                     unreadable++;
-                    notes.add("checkpoint " + actor + "/" + seq + " cannot be read: " + e.getMessage());
+                    notes.add("checkpoint " + label(subject, number) + " cannot be read: " + e.getMessage());
                 }
             }
         }
-        out.sort(Comparator.comparingLong(Available::commitsCovered)
-                .reversed()
-                .thenComparing(Comparator.comparingLong(Available::seq).reversed()));
-        return new Scan(List.copyOf(out), unreadable, List.copyOf(notes));
+        return new Scan(List.copyOf(out), roots, unreadable, List.copyOf(notes));
+    }
+
+    /** The authors with a checkpoint; none when the storage has no checkpoint at all. */
+    private Set<Identifier> subjects() {
+        Set<Identifier> out = new TreeSet<>(Comparator.comparing(Identifier::encoded));
+        for (String child : listAll(Checkpoint.NAMESPACE).childNamespaces()) {
+            try {
+                out.add(Identifier.parse(child));
+            } catch (FormatException ignored) {
+                // not an actor directory; a provider-side stray
+            }
+        }
+        return out;
+    }
+
+    /** The numbers under which the storage lists a checkpoint of {@code subject}, highest first. */
+    private List<Long> numbers(Identifier subject) {
+        TreeSet<Long> out = new TreeSet<>(Comparator.reverseOrder());
+        for (String name : listAll(Checkpoint.namespace(subject)).names()) {
+            try {
+                out.add(Long.parseLong(name));
+            } catch (NumberFormatException ignored) {
+                // not a checkpoint name
+            }
+        }
+        return List.copyOf(out);
     }
 
     private ListPage listAll(String namespace) {
         List<String> names = new ArrayList<>();
         List<String> children = new ArrayList<>();
         Optional<String> token = Optional.empty();
-        do {
-            ListPage page = ws.provider().list(namespace, token);
-            names.addAll(page.names());
-            children.addAll(page.childNamespaces());
-            token = page.nextToken();
-        } while (token.isPresent());
+        try {
+            do {
+                ListPage page = ws.provider().list(namespace, token);
+                names.addAll(page.names());
+                children.addAll(page.childNamespaces());
+                token = page.nextToken();
+            } while (token.isPresent());
+        } catch (StorageException e) {
+            if (e.kind() != FailureKind.NOT_FOUND) throw e;
+        }
         return new ListPage(names, children, Optional.empty());
     }
 
+    /** For a client that has indexed nothing yet: starts from the checkpoint of every author that has one. */
+    boolean adoptIfFresh(List<String> notes) {
+        return ws.state().reader().latestSequences().isEmpty() && adopt(subjects(), notes);
+    }
+
     /**
-     * For a client that has indexed nothing yet: adopts the best checkpoint
-     * whose frontier the store confirms. Returns what was adopted, or empty
-     * with the reason in {@code notes} when none qualified.
+     * For a client that waits for commits the storage does not hold: indexes them from their author's
+     * checkpoint. True when it did, and the commits above can then be read.
      */
-    public Optional<Restored> restoreIfFresh(List<String> notes) {
-        boolean fresh = ws.state().reader().latestSequences().isEmpty();
-        if (!fresh) {
-            return Optional.empty();
+    boolean adoptMissing(List<String> notes) {
+        Set<Identifier> waiting = new TreeSet<>(Comparator.comparing(Identifier::encoded));
+        for (CommitLog.Entry e : ws.state().transaction(tx -> tx.commitLog().all())) {
+            if (e.state() == CommitLog.State.PENDING && Indexer.PREDECESSOR_MISSING.equals(e.detail())) {
+                waiting.add(Identifier.parse(e.actor().value()));
+            }
         }
-        for (Available candidate : available()) {
-            Checkpoint checkpoint = candidate.checkpoint();
-            String label = candidate.actor().encoded().substring(0, 6) + "/" + candidate.seq();
-            if (checkpoint.epoch() > ws.descriptor().epoch()) {
-                notes.add("checkpoint " + label + " is from epoch " + checkpoint.epoch() + "; ignored");
-                continue;
-            }
-            if (candidate.commitsCovered() > MAX_COVERED_COMMITS) {
-                notes.add("checkpoint " + label + " exceeds the bounded adoption limit; replaying commits instead");
-                continue;
-            }
-            boolean confirmed = true;
-            for (Checkpoint.Frontier f : checkpoint.frontier()) {
-                // A checkpoint that vouches for a retired actor beyond its fence is not adopted (SYN-027).
-                Optional<io.fginc.syncr.format.MembershipRecord.Retired> retirement = ws.retirement(f.actor());
-                if (retirement.isPresent() && retirement.get().fences(f.seq(), f.wireHash())) {
-                    notes.add("checkpoint " + label + " covers commits of retired actor "
-                            + f.actor().encoded().substring(0, 6) + " beyond its fence; ignored");
-                    confirmed = false;
-                    break;
-                }
-                Optional<byte[]> hash = ws.reader().commitHash(ws.fetcher(), f.actor(), f.seq());
-                if (hash.isEmpty() || !Arrays.equals(hash.get(), f.wireHash())) {
-                    notes.add("checkpoint " + label + " names commit "
-                            + f.actor().encoded().substring(0, 6) + "/" + f.seq()
-                            + " which the store does not confirm; ignored");
-                    confirmed = false;
-                    break;
-                }
-            }
-            if (!confirmed) {
-                continue;
-            }
-            List<ChangesetRecord> records;
+        return adopt(waiting, notes);
+    }
+
+    private boolean adopt(Set<Identifier> subjects, List<String> notes) {
+        List<Candidate> candidates = new ArrayList<>();
+        for (Identifier subject : subjects) {
+            candidate(subject, notes).ifPresent(candidates::add);
+        }
+        if (candidates.isEmpty()) {
+            return false;
+        }
+        Map<RepositoryPath, PathHistory> histories =
+                new HashMap<>(ws.state().reader().snapshot().histories());
+        boolean adopted = false;
+        for (Candidate candidate : candidates) {
             try {
-                records = ws.reader().readCheckpointRecords(ws.fetcher(), checkpoint);
-            } catch (FormatException | StorageException e) {
-                notes.add("checkpoint " + label + " cannot be read: " + e.getMessage() + "; ignored");
+                requireConsistent(histories, candidate);
+            } catch (InconsistentHistoryException e) {
+                notes.add("checkpoint " + candidate.label() + " ignored: " + e.getMessage());
+                histories = new HashMap<>(ws.state().reader().snapshot().histories());
                 continue;
             }
+            index(candidate);
+            adopted = true;
+            notes.add("restored checkpoint " + candidate.label() + ": "
+                    + candidate.records().size() + " versions, "
+                    + candidate.checkpoint().lastSeq() + " commits covered");
+        }
+        return adopted;
+    }
+
+    /** The latest checkpoint of the author that is valid here and covers a commit this device has not indexed. */
+    private Optional<Candidate> candidate(Identifier subject, List<String> notes) {
+        ActorId author = new ActorId(subject.encoded());
+        List<CommitLog.Entry> log = ws.state().reader().commits(author);
+        AuthorHistory.Entry known = known(author);
+        for (long number : numbers(subject)) {
+            String label = label(subject, number);
             try {
-                for (ChangesetRecord record : records) {
-                    LocalPaths.validate(record.version().path().value());
+                RepositoryReader.ReadCheckpoint read = ws.reader().readCheckpoint(ws.fetcher(), subject, number);
+                if (read.checkpoint().isEmpty()) {
+                    continue; // from syncr 0.4: the commits it covers are all there
                 }
-            } catch (EngineException e) {
-                notes.add("checkpoint " + label + " contains an unsafe repository path; ignored: " + e.getMessage());
-                continue;
+                Checkpoint checkpoint = read.checkpoint().get();
+                long indexed = log.stream()
+                        .filter(e -> e.seq() <= checkpoint.lastSeq() && e.state() == CommitLog.State.INDEXED)
+                        .count();
+                if (indexed == checkpoint.lastSeq()) {
+                    return Optional.empty();
+                }
+                requireContinuous(checkpoint, read.wireHash(), known.checkpoint());
+                requireAccepted(checkpoint, log, known);
+                List<ChangesetRecord> records = ws.reader().readCheckpointRecords(ws.fetcher(), checkpoint);
+                requireComplete(checkpoint, records);
+                return Optional.of(new Candidate(author, checkpoint, Sha256.hex(read.wireHash()), records));
+            } catch (Refused | EngineException | FormatException | StorageException e) {
+                if (e instanceof StorageException s && s.kind().isTransient()) throw s;
+                notes.add("checkpoint " + label + " ignored: " + e.getMessage());
             }
-            Map<ActorId, Long> bounds = new java.util.HashMap<>();
-            checkpoint.frontier().forEach(f -> bounds.put(new ActorId(f.actor().encoded()), f.seq()));
-            boolean outsideFrontier = records.stream().anyMatch(record -> {
-                var dot = record.version().dot();
-                return dot.sequence() > bounds.getOrDefault(dot.actor(), 0L);
-            });
-            if (outsideFrontier) {
-                notes.add("checkpoint " + label + " contains a version outside its authenticated frontier; ignored");
-                continue;
-            }
-            int commits = ws.state().transaction(tx -> {
-                for (ChangesetRecord record : records) {
-                    tx.versions().save(record.version());
-                    if (record.manifest().isPresent()) {
-                        tx.manifests()
-                                .save(
-                                        record.version().id(),
-                                        Indexer.toRows(record.manifest().get()));
-                    }
-                }
-                int count = 0;
-                for (Checkpoint.Frontier f : checkpoint.frontier()) {
-                    ActorId actor = new ActorId(f.actor().encoded());
-                    for (long s = 1; s < f.seq(); s++) {
-                        tx.commitLog()
-                                .record(
-                                        actor,
-                                        s,
-                                        Optional.empty(),
-                                        CommitLog.State.INDEXED,
-                                        "covered by checkpoint " + label);
-                        count++;
-                    }
-                    tx.commitLog()
-                            .record(
-                                    actor,
-                                    f.seq(),
-                                    Optional.of(Sha256.hex(f.wireHash())),
-                                    CommitLog.State.INDEXED,
-                                    "covered by checkpoint " + label);
-                    count++;
-                }
-                return count;
-            });
-            notes.add("restored checkpoint " + label + ": " + records.size() + " versions, " + commits
-                    + " commits covered");
-            return Optional.of(new Restored(candidate.actor(), candidate.seq(), records.size(), commits));
         }
         return Optional.empty();
     }
 
-    /** True when this client has indexed many more commits than the best checkpoint on the store covers. */
-    public boolean due() {
-        long mine = frontier().values().stream().mapToLong(CommitLog.Entry::seq).sum();
-        if (mine == 0) {
-            return false;
+    /** Follows the numbers down to the checkpoint this device remembers, or to the one before when it has none. */
+    private void requireContinuous(Checkpoint latest, byte[] hash, Optional<AuthorHistory.Checkpoint> remembered)
+            throws Refused {
+        long floor = remembered.map(AuthorHistory.Checkpoint::number).orElse(Math.max(1, latest.number() - 1));
+        if (latest.number() < floor) {
+            throw new Refused("this device already read checkpoint " + floor + " of the same author");
         }
-        List<Available> existing = available();
-        long best = existing.isEmpty() ? 0 : existing.getFirst().commitsCovered();
-        return mine - best >= COMMITS_BETWEEN_CHECKPOINTS;
+        Checkpoint current = latest;
+        byte[] currentHash = hash;
+        while (current.number() > floor && current.previousHash().isPresent()) {
+            RepositoryReader.ReadCheckpoint read;
+            try {
+                read = ws.reader().readCheckpoint(ws.fetcher(), current.subject(), current.number() - 1);
+            } catch (FormatException | StorageException e) {
+                if (e instanceof StorageException s && s.kind().isTransient()) throw s;
+                throw new Refused("the one before it cannot be read (" + e.getMessage() + ")");
+            }
+            Checkpoint before = read.checkpoint()
+                    .orElseThrow(() -> new Refused("the one before it does not cover the same history"));
+            if (!Arrays.equals(read.wireHash(), current.previousHash().get())
+                    || before.lastSeq() > current.lastSeq()
+                    || before.ownObjectsFrom() < current.ownObjectsFrom()) {
+                throw new Refused("it does not continue the one before it");
+            }
+            current = before;
+            currentHash = read.wireHash();
+        }
+        if (remembered.isPresent()
+                && (current.number() != floor
+                        || !Sha256.hex(currentHash).equals(remembered.get().wireHash()))) {
+            throw new Refused("it does not continue the checkpoint this device already read");
+        }
     }
 
-    /** Writes a checkpoint when {@link #due()}; the daemon calls this after pulls. */
-    public Optional<Written> writeIfDue() {
-        return due() ? write() : Optional.empty();
+    private void requireAccepted(Checkpoint checkpoint, List<CommitLog.Entry> log, AuthorHistory.Entry known)
+            throws Refused {
+        if (!checkpoint.repoId().equals(ws.config().repoId())) {
+            throw new Refused("it names another repository");
+        }
+        if (checkpoint.epoch() > ws.epoch()) {
+            throw new Refused("it was written after a passphrase change this device has not received");
+        }
+        if (checkpoint.lastSeq() > MAX_COVERED_COMMITS) {
+            throw new Refused("it covers more than " + MAX_COVERED_COMMITS + " commits; they are read one by one");
+        }
+        if (ws.retirement(checkpoint.subject())
+                .filter(retired -> retired.fences(checkpoint.lastSeq(), checkpoint.lastHash()))
+                .isPresent()) {
+            throw new Refused("it covers commits published after its author was retired");
+        }
+        if (known.ownObjectsFrom()
+                .filter(from -> checkpoint.ownObjectsFrom() > from)
+                .isPresent()) {
+            throw new Refused("it does not say whose data it uses where the commits do");
+        }
+        String last = Sha256.hex(checkpoint.lastHash());
+        for (CommitLog.Entry e : log) {
+            if (e.seq() > checkpoint.lastSeq()) break;
+            if (e.state() == CommitLog.State.INVALID) {
+                throw new Refused("it covers commit " + e.seq() + ", which was refused: " + e.detail());
+            }
+            if (e.seq() == checkpoint.lastSeq()
+                    && e.wireHash().filter(hash -> !hash.equals(last)).isPresent()) {
+                throw new Refused("it names another commit " + e.seq());
+            }
+        }
+        Optional<byte[]> stored = ws.reader().commitHash(ws.fetcher(), checkpoint.subject(), checkpoint.lastSeq());
+        if (stored.isPresent() && !Arrays.equals(stored.get(), checkpoint.lastHash())) {
+            throw new Refused("the storage holds another commit " + checkpoint.lastSeq());
+        }
     }
 
-    static FileManifest manifestOf(Version v, List<ManifestRepository.Entry> rows) {
-        return Indexer.fromRows(v, rows);
+    /** Every version of the author that this device indexed must be there, unchanged, and every path must be safe. */
+    private void requireComplete(Checkpoint checkpoint, List<ChangesetRecord> records) throws Refused {
+        Map<VersionId, Version> covered = new HashMap<>();
+        for (ChangesetRecord record : records) {
+            LocalPaths.validate(record.version().path().value());
+            covered.put(record.version().id(), record.version());
+        }
+        ActorId author = new ActorId(checkpoint.subject().encoded());
+        for (Version version : ws.state().transaction(tx -> tx.versions().byAuthor(author, checkpoint.lastSeq()))) {
+            if (!version.equals(covered.get(version.id()))) {
+                throw new Refused(
+                        "it leaves out or changes a version of " + version.path() + " that this device already has");
+            }
+        }
+    }
+
+    /** Adds the versions to {@code histories}, which throws when they contradict what is there. */
+    private static void requireConsistent(Map<RepositoryPath, PathHistory> histories, Candidate candidate) {
+        for (ChangesetRecord record : candidate.records()) {
+            histories.computeIfAbsent(record.version().path(), PathHistory::new).add(record.version());
+        }
+    }
+
+    private void index(Candidate candidate) {
+        Checkpoint checkpoint = candidate.checkpoint();
+        ws.state().transaction(tx -> {
+            for (ChangesetRecord record : candidate.records()) {
+                if (tx.versions().save(record.version()) && record.manifest().isPresent()) {
+                    tx.manifests()
+                            .save(
+                                    record.version().id(),
+                                    Indexer.toRows(record.manifest().get()));
+                }
+            }
+            Map<Long, CommitLog.Entry> log = new HashMap<>();
+            for (CommitLog.Entry e : tx.commitLog().byActor(candidate.author())) log.put(e.seq(), e);
+            for (long seq = 1; seq <= checkpoint.lastSeq(); seq++) {
+                CommitLog.Entry entry = log.get(seq);
+                if (entry != null && entry.state() == CommitLog.State.INDEXED) continue;
+                Optional<String> hash = seq == checkpoint.lastSeq()
+                        ? Optional.of(Sha256.hex(checkpoint.lastHash()))
+                        : entry == null ? Optional.empty() : entry.wireHash();
+                tx.commitLog()
+                        .record(
+                                candidate.author(),
+                                seq,
+                                hash,
+                                CommitLog.State.INDEXED,
+                                "covered by checkpoint " + candidate.label());
+            }
+            tx.authors()
+                    .checkpoint(
+                            candidate.author(),
+                            new AuthorHistory.Checkpoint(
+                                    checkpoint.number(), checkpoint.lastSeq(), candidate.wireHash()));
+            tx.authors().ownObjectsFrom(candidate.author(), checkpoint.lastSeq() + 1);
+            return null;
+        });
     }
 }

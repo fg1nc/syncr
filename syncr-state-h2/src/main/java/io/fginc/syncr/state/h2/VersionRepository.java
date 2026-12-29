@@ -106,6 +106,25 @@ public final class VersionRepository {
         return history;
     }
 
+    /** The author's versions up to and including commit {@code lastSequence}. */
+    public List<Version> byAuthor(ActorId author, long lastSequence) throws SQLException {
+        List<VersionId> ids = new ArrayList<>();
+        try (PreparedStatement p = c.prepareStatement("SELECT id FROM version WHERE actor_id = ? AND seq <= ?")) {
+            p.setString(1, author.value());
+            p.setLong(2, lastSequence);
+            try (ResultSet rs = p.executeQuery()) {
+                while (rs.next()) {
+                    ids.add(new VersionId(rs.getString(1)));
+                }
+            }
+        }
+        List<Version> versions = new ArrayList<>();
+        for (VersionId id : ids) {
+            versions.add(load(id).orElseThrow());
+        }
+        return versions;
+    }
+
     public List<RepositoryPath> paths() throws SQLException {
         List<RepositoryPath> paths = new ArrayList<>();
         try (PreparedStatement p = c.prepareStatement("SELECT DISTINCT path FROM version ORDER BY path");

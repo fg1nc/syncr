@@ -248,15 +248,21 @@ public enum FolderAction {
 
         java.util.Optional<Checkpoints.Written> w = new Checkpoints(ws).write();
         if (w.isEmpty()) {
-            out.println("syncr repo checkpoint: nothing indexed yet; run sync first");
+            out.println("syncr repo checkpoint: this device has published nothing yet; run sync first");
             return false;
         }
+        if (w.get().objects() == 0) {
+            out.printf(
+                    "checkpoint %s/%d already covers everything this device published (%d commits)%n",
+                    w.get().actor(), w.get().number(), w.get().lastSeq());
+            return true;
+        }
         out.printf(
-                "wrote checkpoint %s/%d: %d versions, %d actors, %d objects%n",
+                "wrote checkpoint %s/%d: %d versions, %d commits covered, %d objects%n",
                 w.get().actor(),
-                w.get().seq(),
+                w.get().number(),
                 w.get().versions(),
-                w.get().actors(),
+                w.get().lastSeq(),
                 w.get().objects());
         return true;
     }
@@ -270,12 +276,11 @@ public enum FolderAction {
         }
         for (Checkpoints.Available a : all) {
             out.printf(
-                    "%s/%d  %d versions, %d actors, %d commits covered, %s%n",
-                    a.actor(),
-                    a.seq(),
+                    "%s/%d  %d versions, %d commits covered, %s%n",
+                    a.checkpoint().subject(),
+                    a.checkpoint().number(),
                     a.checkpoint().versionCount(),
-                    a.checkpoint().frontier().size(),
-                    a.commitsCovered(),
+                    a.checkpoint().lastSeq(),
                     java.time.Instant.ofEpochMilli(a.checkpoint().displayTimestamp()));
         }
         return true;

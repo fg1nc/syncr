@@ -11,9 +11,8 @@ state beside it is gone.
 
 A running daemon hosts every registered root. For each one it watches the
 folder and publishes what changes, polls the repository for other devices'
-commits and applies them, and writes a checkpoint whenever it has indexed 50
-commits beyond the best one on the store, so a new device never replays the
-whole history.
+commits and applies them, and writes a checkpoint of this device's own history
+every 50 commits it publishes, so a new device never replays the whole history.
 
 Everything else in this document is something you run.
 

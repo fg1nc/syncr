@@ -229,25 +229,27 @@ def listing_cost(provider, dirs, page_size=PAGE_SIZE):
     return ListingCost(calls, operations, entries, wire)
 
 
-def bootstrap_cost(total, wire_size=MIB, checkpoint=False, candidates=3, tail=50):
+def bootstrap_cost(total, wire_size=MIB, checkpoint=False, tail=50):
     """GET counts before materialization, for one new 2KiB version per commit.
 
-    Count initial bootstrap, checkpoint candidates/frontiers/pages and replay.
+    Count initial bootstrap, one checkpoint for each author and the replay above.
+    An author costs its latest checkpoint, the one before it, the last covered
+    commit and the pages of the checkpoint.
     Each replay fetches one root, one changeset, and one DATA dependency.
     Retained versions use the same explicit record assumptions as publication.
     """
-    if total < 0 or candidates < 0 or tail < 0:
+    if total < 0 or tail < 0:
         raise ValueError("negative bootstrap assumption")
     if not checkpoint:
         return 1 + 3 * total, 0
     tail = min(total, tail)
     covered = total - tail
-    if not covered or not candidates:
-        raise ValueError("checkpoint requires candidates and covered commits")
+    if not covered:
+        raise ValueError("checkpoint requires covered commits")
     record, _ = file_record(1, payload(wire_size))
-    pages = changeset_pages([record] * covered, payload(wire_size))
-    frontier = len(distribute(covered))
-    return 1 + candidates + frontier + pages + 3 * tail, pages
+    authors = distribute(covered)
+    pages = sum(changeset_pages([record] * commits, payload(wire_size)) for commits in authors)
+    return 1 + 3 * len(authors) + pages + 3 * tail, pages
 
 
 def render():
@@ -445,28 +447,30 @@ def render():
     for total in HISTORIES:
         w(f"| {total:,} | " + " | ".join(fmt_bytes(total * size) for size in SIZES) + " |")
     w()
-    w("Checkpoints already exist. `Checkpoints.available()` lists every checkpoint actor and candidate, "
-      "GETs every candidate root to choose one, then adoption GETs each frontier commit by exact name/hash "
-      "and all selected snapshot pages (including manifest continuations). Normal discovery still lists the full "
-      "commit namespace, then indexes only commits not covered. If candidates fail validation, additional reads "
-      "or full replay follow. The 50-commit checkpoint trigger is an attempt threshold, not a hard upper bound "
-      "on the replay tail: failures/offline writers may leave older checkpoints. GC retains three checkpoints when run; "
-      "without GC candidate enumeration and reads can grow with history.")
+    w("Every device writes checkpoints of its own history, one after 50 commits. A fresh client lists the "
+      "checkpoints of each author, then GETs the latest one, the one before it, the last commit it covers and all "
+      "its pages (including manifest continuations). Normal discovery still lists the full commit namespace, then "
+      "indexes only commits not covered. If a checkpoint is refused, the older ones of that author are tried, "
+      "then its commits are replayed. The 50-commit trigger is an attempt threshold, not a hard upper bound "
+      "on the replay tail: failures/offline writers may leave older checkpoints, and each author has its own tail. "
+      "Checkpoints are never deleted, so their listing grows with history. Folders with direct devices replay "
+      "the commits instead.")
     w()
-    w("For a successful first candidate, object GETs before materialization are "
-      "`1 bootstrap + K candidate roots + A frontier roots + S snapshot/manifest pages + T tail roots + R tail reads`. "
+    w("When the latest checkpoint of each of the A authors is valid, object GETs before materialization are "
+      "`1 bootstrap + 2A checkpoint roots + A last covered commits + S snapshot/manifest pages + T tail roots + R tail reads`. "
       "Without a checkpoint they are `1 + C roots + R full-history reads`. "
       "ProviderFetcher has no object cache: dependency validation fetches DATA/MANIFEST objects; changeset "
       "parsing reads changeset and manifest pages, so a replayed manifest page can be fetched twice. "
-      "Checkpoint size S depends on **all retained versions/manifests**, not just current heads; adopting it "
-      "also creates local commit-log entries up to each frontier. Neither metadata bytes nor local rebuild work are constant.")
+      "Checkpoint size S depends on **all retained versions/manifests**, not just current heads, and each "
+      "checkpoint is complete, not an increment; adopting it "
+      "also creates one local commit-log entry per covered commit. Neither metadata bytes nor local rebuild work are constant.")
     w()
     w("Illustrative complete indexing scenario at B = 1 MiB: one unique retained 2 KiB file version per commit, "
       "one DATA object and one changeset leaf per commit, no manifest continuations; all objects readable, "
-      "no epoch rotation. Every replayed commit therefore costs three GETs. Compare full replay with K = 3 "
-      "candidate roots, three frontier actors, and T = 50 tail commits. The checkpoint stores C−50 records with "
+      "no epoch rotation. Every replayed commit therefore costs three GETs. Compare full replay with the "
+      "checkpoints of three authors and T = 50 tail commits in all. The checkpoints store C−50 records with "
       "the 224-byte record assumption above. Include initial bootstrap and discovery of `meta`/`checkpoints`; "
-      "exclude membership absence probes, maintenance, connection setup, post-indexing checkpoint creation and file "
+      "exclude membership absence probes, maintenance, connection setup, checkpoint creation and file "
       "materialization. A restored file later needs its DATA bytes again, so this is not a total end-to-end join bill.")
     w()
     w("| Commits | No-checkpoint GETs / object bytes | Snapshot pages | With-checkpoint GETs / object bytes |")
@@ -485,7 +489,8 @@ def render():
     for provider in PROVIDERS:
         dirs = directories("actor buckets", 10000)
         replay_dirs = dirs + [Directory(files=1), Directory(exists=False)]
-        restored_dirs = dirs + [Directory(files=1), Directory(children=3), *(Directory(files=1) for _ in range(3))]
+        checkpoints = [Directory(files=count // 50) for count in distribute(10000 - 50)]
+        restored_dirs = dirs + [Directory(files=1), Directory(children=len(checkpoints)), *checkpoints]
         replay, restored = listing_cost(provider, replay_dirs), listing_cost(provider, restored_dirs)
         def describe(c):
             return f"{c.calls:,} / {c.operations:,} / {fmt_bytes(c.wire_bytes)}"
@@ -501,7 +506,7 @@ def render():
     w("Wire arithmetic: [FORMAT.md](FORMAT.md), `WireSize`, `RecordCodec`, `DataPacker`, `ManifestPages`, "
       "`Changeset` and `Commit` in the crypto/format modules. Discovery: `Indexer.actors`, "
       "`Indexer.commitSequences`, `Indexer.changeToken`, `RemoteSync.Settings.defaults`, "
-      "`Checkpoints.available/restoreIfFresh`, `RepositoryReader.dependenciesComplete` and each provider's `list` implementation. "
+      "`Checkpoints.adoptIfFresh/adoptMissing`, `RepositoryReader.dependenciesComplete` and each provider's `list` implementation. "
       "The model encodes their current policy; its tests pin boundary arithmetic and the report freshness.")
     w()
     w("Benchmark each provider family with warm and cold sessions: count actual requests, bytes, latency, "

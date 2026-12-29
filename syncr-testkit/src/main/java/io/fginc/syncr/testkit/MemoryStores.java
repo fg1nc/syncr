@@ -84,6 +84,15 @@ public final class MemoryStores {
         matching(name).forEach(n -> n.store().interceptor = interceptor);
     }
 
+    /** Removes an object behind the back of every client, which is no operation of the provider itself. */
+    public static void drop(String name, ObjectKey key) {
+        matching(name).forEach(n -> {
+            synchronized (n.store()) {
+                if (n.store().objects.remove(key) != null) n.store().touched(key.namespace());
+            }
+        });
+    }
+
     /** Ends every fault on every session of the store. */
     public static void heal(String name) {
         matching(name).forEach(n -> {

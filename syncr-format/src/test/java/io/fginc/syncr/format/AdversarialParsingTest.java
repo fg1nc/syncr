@@ -55,8 +55,12 @@ class AdversarialParsingTest {
                                         fx.repoId,
                                         1,
                                         fx.actor,
+                                        fx.actor,
+                                        2,
                                         1,
-                                        List.of(new Checkpoint.Frontier(fx.actor, 1, new byte[32])),
+                                        new byte[32],
+                                        Optional.of(Sha256.of(new byte[1])),
+                                        1,
                                         ref,
                                         1,
                                         0)
@@ -192,7 +196,8 @@ class AdversarialParsingTest {
                 new byte[32],
                 declared,
                 List.of(),
-                Optional.of(page));
+                Optional.of(page),
+                true);
     }
 
     private static byte[] manifest(Fx fx, int entries, int flag, int trailing) {
@@ -276,25 +281,17 @@ class AdversarialParsingTest {
     }
 
     @Test
-    void checkpointsRefuseDuplicateActorsAndImpossibleMetadata() {
+    void checkpointsRefuseImpossibleMetadata() {
         Fx fx = new Fx(108);
         ObjectRef ref =
                 fx.sealer.seal(ObjectKind.CHANGESET, new byte[] {1, 0, 0, 0, 0}).ref();
-        Checkpoint.Frontier frontier = new Checkpoint.Frontier(fx.actor, 1, new byte[32]);
-        Checkpoint valid = new Checkpoint(fx.repoId, 1, fx.actor, 1, List.of(frontier), ref, 1, 0);
+        Checkpoint valid =
+                new Checkpoint(fx.repoId, 1, fx.actor, fx.actor, 1, 1, new byte[32], Optional.empty(), 1, ref, 1, 0);
         byte[] negativeEpoch = valid.encode();
         ByteBuffer.wrap(negativeEpoch).putInt(22, -1);
         assertThrows(FormatException.class, () -> Checkpoint.decode(negativeEpoch));
         byte[] negativeVersions = valid.encode();
         ByteBuffer.wrap(negativeVersions).putLong(negativeVersions.length - 16, -1);
         assertThrows(FormatException.class, () -> Checkpoint.decode(negativeVersions));
-        assertThrows(
-                FormatException.class,
-                () -> new Checkpoint(fx.repoId, 1, fx.actor, 1, List.of(frontier, frontier), ref, 1, 0));
-        Checkpoint.Frontier second = new Checkpoint.Frontier(Identifier.random(fx.random), 1, new byte[32]);
-        byte[] duplicate = new Checkpoint(fx.repoId, 1, fx.actor, 1, List.of(frontier, second), ref, 1, 0).encode();
-        // The first frontier begins at byte 54; each entry is 56 bytes.
-        System.arraycopy(duplicate, 54, duplicate, 110, Identifier.LENGTH);
-        assertThrows(FormatException.class, () -> Checkpoint.decode(duplicate));
     }
 }

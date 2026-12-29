@@ -400,7 +400,7 @@ public final class Applier {
         FileManifest manifest = new Indexer(ws).manifest(head).orElse(null);
         if (manifest == null) {
             deferredPaths++;
-            notes.add(path + ": no manifest indexed");
+            notes.add(path + ": the content of this version is no longer kept");
             return;
         }
         if (aParentIsAFile(path)) {
@@ -510,7 +510,7 @@ public final class Applier {
             FileManifest manifest = new Indexer(ws).manifest(rep).orElse(null);
             if (manifest == null) {
                 deferredPaths++;
-                notes.add(path + ": no manifest indexed for concurrent version " + rep.id());
+                notes.add(path + ": the content of concurrent version " + rep.id() + " is no longer kept");
                 continue;
             }
             Files.createDirectories(stageDir());

@@ -51,7 +51,7 @@ public record ManualSync(SyncResult result, Applier.Report firstApply, List<Stri
         }
         var backend = BackendDelivery.of(ws).map(BackendDelivery::deliverAll);
         backend.filter(b -> !b.complete()).ifPresent(b -> listener.note(ws, b.detail()));
-        if (poll.indexed() > 0 && remote != null) remote.checkpoint();
+        if (remote != null) remote.checkpoint();
         try {
             new Maintenance(ws).acknowledgeIfQuiet().ifPresent(notes::add);
         } catch (RuntimeException e) {

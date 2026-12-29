@@ -32,11 +32,17 @@ public final class UnsupportedFormatException extends FormatException {
         }
     }
 
-    /** Refuses every set flag: this version implements none. */
+    /** Refuses every set flag, for a record without optional features. */
     public static void requireNoFlags(String what, int flags) {
-        if (flags != 0) {
+        requireFlags(what, flags, 0);
+    }
+
+    /** Refuses every set flag outside {@code known}, the ones this version implements for that record. */
+    public static void requireFlags(String what, int flags, int known) {
+        int unknown = flags & ~known;
+        if (unknown != 0) {
             throw new UnsupportedFormatException(
-                    what + " needs features this version does not have (flags " + Integer.toHexString(flags)
+                    what + " needs features this version does not have (flags " + Integer.toHexString(unknown)
                             + "), written by a newer version of syncr; update syncr on this device",
                     true);
         }

@@ -174,10 +174,10 @@ The rebuilt folder joins as a **fresh actor** — a new device identity, listed 
 place in the history; nothing is rewritten to pretend the old machine was this
 one.
 
-A rebuild starts from the newest checkpoint rather than replaying every commit,
-which is why it is fast on a long history. The daemon writes a checkpoint
-whenever it has indexed 50 commits beyond the best one on the store, and
-`syncr repo checkpoint` writes one by hand.
+A rebuild starts from the latest checkpoint of each device rather than replaying every
+commit, which is why it is fast on a long history. Each daemon writes one when it has
+published 50 commits since its last one, and `syncr repo checkpoint` writes one by hand.
+It covers what the device you run it on has published, not the other devices.
 
 ### What a rebuild does not bring back
 

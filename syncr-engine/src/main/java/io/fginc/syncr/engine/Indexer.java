@@ -77,6 +77,9 @@ public final class Indexer {
      */
     public record PollReport(int discovered, int indexed, int pending, int invalid, List<String> notes, Gaps gaps) {}
 
+    /** Why a commit waits when the storage does not hold the one before it; a checkpoint can stand in for that one. */
+    static final String PREDECESSOR_MISSING = "an earlier commit of the same device is not here";
+
     private final Workspace ws;
 
     public Indexer(Workspace ws) {
@@ -229,29 +232,33 @@ public final class Indexer {
                 notes.add(fence.get());
                 return new PollReport(0, 0, 1, 0, notes, Gaps.of(ws, fence));
             }
-            // A client that has indexed nothing yet starts from the best checkpoint the store confirms (SYN-026).
-            // Hybrid mirroring needs the exact hash of each commit, including predecessors
-            // that a checkpoint would otherwise replace with placeholder log entries.
-            if (!RetainedMirror.applies(ws)) new Checkpoints(ws).restoreIfFresh(notes);
-            for (Identifier actor : actors(unchecked::add)) {
-                ActorId actorId = new ActorId(actor.encoded());
-                List<CommitLog.Entry> entries = ws.state().reader().commits(actorId);
-                Map<Long, CommitLog.State> states = new HashMap<>();
-                for (var entry : entries) states.put(entry.seq(), entry.state());
-                for (long seq : commitSequences(actor, entries)) {
-                    CommitLog.State known = states.get(seq);
-                    if (known == CommitLog.State.INDEXED || known == CommitLog.State.INVALID) continue;
-                    if (known == null) {
-                        discovered++;
-                    }
-                    CommitLog.State result = ingest(actor, actorId, seq, notes);
-                    switch (result) {
-                        case INDEXED -> indexed++;
-                        case INVALID -> invalid++;
-                        default -> pending++;
+            // A folder that keeps its own history passes on the commits themselves, so it reads those and not
+            // the checkpoints that cover them.
+            boolean checkpoints = ws.retainedStore().isEmpty();
+            // A client that has indexed nothing yet starts from the checkpoints and reads the commits above them.
+            if (checkpoints) new Checkpoints(ws).adoptIfFresh(notes);
+            do {
+                pending = 0;
+                for (Identifier actor : actors(unchecked::add)) {
+                    ActorId actorId = new ActorId(actor.encoded());
+                    List<CommitLog.Entry> entries = ws.state().reader().commits(actorId);
+                    Map<Long, CommitLog.State> states = new HashMap<>();
+                    for (var entry : entries) states.put(entry.seq(), entry.state());
+                    for (long seq : commitSequences(actor, entries)) {
+                        CommitLog.State known = states.get(seq);
+                        if (known == CommitLog.State.INDEXED || known == CommitLog.State.INVALID) continue;
+                        if (known == null) {
+                            discovered++;
+                        }
+                        CommitLog.State result = ingest(actor, actorId, seq, notes);
+                        switch (result) {
+                            case INDEXED -> indexed++;
+                            case INVALID -> invalid++;
+                            default -> pending++;
+                        }
                     }
                 }
-            }
+            } while (checkpoints && pending > 0 && new Checkpoints(ws).adoptMissing(notes));
         } catch (StorageException e) {
             if (!e.kind().isTransient()) {
                 throw e;
@@ -341,19 +348,21 @@ public final class Indexer {
         if (previous.isPresent()) {
             Optional<CommitLog.Entry> predecessor = ws.state().reader().indexedByHash(actorId, previous.get());
             if (predecessor.isEmpty()) {
-                return record(
-                        actorId,
-                        seq,
-                        Optional.of(hash),
-                        CommitLog.State.PENDING,
-                        "an earlier commit of the same device is not here");
+                return record(actorId, seq, Optional.of(hash), CommitLog.State.PENDING, PREDECESSOR_MISSING);
             }
             if (predecessor.get().seq() >= seq) {
                 return invalid(actorId, seq, hash, notes, label, "predecessor has a later sequence");
             }
         }
+        Optional<String> refused = chainRefusal(
+                commit,
+                previous.flatMap(p -> ws.state().reader().indexedByHash(actorId, p))
+                        .map(CommitLog.Entry::seq));
+        if (refused.isPresent()) {
+            return invalid(actorId, seq, hash, notes, label, refused.get());
+        }
         if (peerRoot != null) {
-            return indexRetained(peerRoot, actorId, seq, hash, previous, notes, label);
+            return indexRetained(peerRoot, commit, actorId, seq, hash, previous, notes, label);
         }
         Optional<ObjectFetcher> checked = checkDependencies(reader, commit);
         if (checked.isEmpty()) {
@@ -411,6 +420,7 @@ public final class Indexer {
                     }
                 }
                 tx.commitLog().record(actorId, seq, Optional.of(hash), CommitLog.State.INDEXED, chainDetail(previous));
+                if (commit.ownObjects()) tx.authors().ownObjectsFrom(actorId, seq);
                 if (ws.retainedStore().isPresent()) PeerProgress.invalidate(tx);
                 return null;
             });
@@ -418,6 +428,25 @@ public final class Indexer {
             return invalid(actorId, seq, hash, notes, label, "history: " + e.getMessage());
         }
         return CommitLog.State.INDEXED;
+    }
+
+    /**
+     * Holds an author to what its earlier commits stated: once one says that it uses only its author's objects,
+     * all the later ones say so, and their numbers follow each other. A history that syncr 0.4 began may miss
+     * numbers up to that point.
+     */
+    private Optional<String> chainRefusal(Commit commit, Optional<Long> predecessor) {
+        Optional<Long> from = ws.state()
+                .transaction(tx -> tx.authors().get(new ActorId(commit.actor().encoded())))
+                .ownObjectsFrom();
+        if (from.isEmpty() || commit.seq() <= from.get()) return Optional.empty();
+        if (!commit.ownObjects()) {
+            return Optional.of("it does not say whose data it uses, and earlier commits of the same device do");
+        }
+        long before = predecessor.orElse(0L);
+        return before == commit.seq() - 1
+                ? Optional.empty()
+                : Optional.of("it follows commit " + before + " and skips a number");
     }
 
     private Optional<ObjectFetcher> checkDependencies(RepositoryReader reader, Commit commit) {
@@ -435,6 +464,7 @@ public final class Indexer {
 
     private CommitLog.State indexRetained(
             RetainedStore.Ref root,
+            Commit commit,
             ActorId actor,
             long sequence,
             String hash,
@@ -456,9 +486,9 @@ public final class Indexer {
                             }
                             for (VersionId parentId : version.parents()) {
                                 Version parent = tx.versions().load(parentId).orElseThrow(PendingParent::new);
-                                Optional<CommitLog.Entry> commit = tx.commitLog()
+                                Optional<CommitLog.Entry> authored = tx.commitLog()
                                         .get(parent.dot().actor(), parent.dot().sequence());
-                                if (commit.isEmpty() || commit.get().state() != CommitLog.State.INDEXED)
+                                if (authored.isEmpty() || authored.get().state() != CommitLog.State.INDEXED)
                                     throw new PendingParent();
                                 if (!parent.path().equals(version.path())
                                         || !parent.vector().isBefore(version.vector())
@@ -482,6 +512,7 @@ public final class Indexer {
                         }));
                 tx.commitLog()
                         .record(actor, sequence, Optional.of(hash), CommitLog.State.INDEXED, chainDetail(previous));
+                if (commit.ownObjects()) tx.authors().ownObjectsFrom(actor, sequence);
                 PeerProgress.invalidate(tx);
                 return null;
             });

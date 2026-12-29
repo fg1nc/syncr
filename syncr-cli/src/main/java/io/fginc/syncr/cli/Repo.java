@@ -47,7 +47,7 @@ final class Repo implements java.util.concurrent.Callable<Integer> {
     @Command(
             name = "checkpoint",
             description =
-                    "Write a checkpoint of everything this client has indexed, so a new client starts from it instead of replaying every commit.")
+                    "Write a checkpoint of everything this device has published, so another one reads it instead of every commit. The daemon does it by itself every 50 commits.")
     static final class Checkpoint implements java.util.concurrent.Callable<Integer> {
         @Spec
         CommandSpec spec;
@@ -61,7 +61,9 @@ final class Repo implements java.util.concurrent.Callable<Integer> {
         }
     }
 
-    @Command(name = "checkpoints", description = "List the checkpoints on the repository, best first.")
+    @Command(
+            name = "checkpoints",
+            description = "List the checkpoints on the repository, the latest of each device first.")
     static final class Checkpoints implements java.util.concurrent.Callable<Integer> {
         @Spec
         CommandSpec spec;

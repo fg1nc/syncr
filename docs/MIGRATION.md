@@ -2,6 +2,14 @@
 
 Back up the recovery kit, passphrase and provider credentials separately before changing membership or keys. See [Recovery](RECOVERY.md) for a lost device.
 
+## Updating folders from 0.4
+
+A folder made with 0.4 continues where it is. There is nothing to create or to send again, and its history stays. Update syncr on every machine that uses the folder, in any order.
+
+- As soon as one machine has published with the new version, a machine still on 0.4 stops publishing there and says `written by a newer version of syncr; update syncr on this device`. It does not receive what the updated machines publish. The edits made on it are kept and go out after the update.
+- An updated machine cannot go back to 0.4 for this folder: 0.4 refuses its local database without changing it.
+- The first time a device edits a large file after the update, it sends the whole file once. Later edits send only what changed, as before.
+
 ## Members and retirement
 
 Every device that knows the passphrase is a member; `syncr repo members` lists them with the epoch each last published in. To exclude a lost or stolen device, run on any other one:

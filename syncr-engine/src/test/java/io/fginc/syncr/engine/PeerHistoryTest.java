@@ -92,7 +92,7 @@ class PeerHistoryTest {
         try (Workspace source = init("source")) {
             Files.writeString(source.root().resolve("note"), "old captured content");
             new Publisher(source).publish(Scanner.HashPolicy.ALL);
-            source.state().transaction(tx -> tx.reserve()); // A spent reservation is a legal sequence gap.
+            source.state().transaction(tx -> tx.reserve()); // A history that syncr 0.4 began may miss a number.
             Files.writeString(source.root().resolve("note"), "new captured content");
             new Publisher(source).publish(Scanner.HashPolicy.ALL);
             Files.delete(source.root().resolve("note"));
@@ -173,6 +173,7 @@ class PeerHistoryTest {
         try (Workspace source = init("source");
                 Workspace target = join(source)) {
             SealedObject leaf = source.sealer()
+                    .forAuthor(source.actor())
                     .seal(
                             ObjectKind.CHANGESET,
                             ByteBuffer.allocate(5).put((byte) 1).putInt(0).array());
@@ -182,7 +183,7 @@ class PeerHistoryTest {
                     .put(leaf.ref().hash())
                     .put(leaf.ref().name().bytes())
                     .put(leaf.ref().hash());
-            SealedObject tree = source.sealer().seal(ObjectKind.CHANGESET, interior.array());
+            SealedObject tree = source.sealer().forAuthor(source.actor()).seal(ObjectKind.CHANGESET, interior.array());
             Commit commit = new Commit(
                     source.config().repoId(),
                     source.epoch(),
@@ -209,7 +210,7 @@ class PeerHistoryTest {
                 Workspace target = join(source)) {
             byte[] actual = "actual".getBytes(java.nio.charset.StandardCharsets.UTF_8);
             byte[] wrong = Sha256.of("wrong!".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            SealedObject data = source.sealer().seal(ObjectKind.DATA, actual);
+            SealedObject data = source.sealer().forAuthor(source.actor()).seal(ObjectKind.DATA, actual);
             Version v = new Version(
                     new VersionId(Identifier.random(RandomSource.secure()).encoded()),
                     new RepositoryPath("note"),
@@ -221,7 +222,8 @@ class PeerHistoryTest {
                     Attributes.none());
             FileManifest manifest =
                     new FileManifest(actual.length, wrong, List.of(new ManifestEntry(data.ref(), 0, actual.length)));
-            Changeset.Written tree = Changeset.write(List.of(ChangesetRecord.of(v, manifest)), source.sealer());
+            Changeset.Written tree = Changeset.write(
+                    List.of(ChangesetRecord.of(v, manifest)), source.sealer().forAuthor(source.actor()));
             Commit commit = new Commit(
                     source.config().repoId(),
                     source.epoch(),
@@ -247,7 +249,8 @@ class PeerHistoryTest {
                     Set.of(v.id()),
                     null,
                     Attributes.none());
-            Changeset.Written childTree = Changeset.write(List.of(ChangesetRecord.of(child)), source.sealer());
+            Changeset.Written childTree = Changeset.write(
+                    List.of(ChangesetRecord.of(child)), source.sealer().forAuthor(childActor));
             Commit childCommit = new Commit(
                     source.config().repoId(),
                     source.epoch(),
@@ -275,6 +278,7 @@ class PeerHistoryTest {
         try (Workspace source = init("source");
                 Workspace target = join(source)) {
             SealedObject leaf = source.sealer()
+                    .forAuthor(source.actor())
                     .seal(
                             ObjectKind.CHANGESET,
                             ByteBuffer.allocate(5).put((byte) 1).putInt(0).array());
@@ -309,7 +313,7 @@ class PeerHistoryTest {
         try (Workspace source = init("source")) {
             byte[] content = new byte[1000];
             java.util.Arrays.fill(content, (byte) 'a');
-            SealedObject data = source.sealer().seal(ObjectKind.DATA, new byte[] {'a'});
+            SealedObject data = source.sealer().forAuthor(source.actor()).seal(ObjectKind.DATA, new byte[] {'a'});
             List<ManifestEntry> segments = Collections.nCopies(content.length, new ManifestEntry(data.ref(), 0, 1));
             byte[] digest = Sha256.of(content);
             Version v = new Version(
@@ -323,7 +327,7 @@ class PeerHistoryTest {
                     Attributes.none());
             Changeset.Written tree = Changeset.write(
                     List.of(ChangesetRecord.of(v, new FileManifest(content.length, digest, segments))),
-                    source.sealer());
+                    source.sealer().forAuthor(source.actor()));
             Commit commit = new Commit(
                     source.config().repoId(),
                     source.epoch(),
@@ -446,7 +450,8 @@ class PeerHistoryTest {
     void aCommitFromANewerVersionWaitsInsteadOfBeingRefused() throws Exception {
         try (Workspace source = init("source");
                 Workspace target = join(source)) {
-            SealedObject leaf = source.sealer().seal(ObjectKind.CHANGESET, new byte[] {1, 0, 0, 0, 0});
+            SealedObject leaf =
+                    source.sealer().forAuthor(source.actor()).seal(ObjectKind.CHANGESET, new byte[] {1, 0, 0, 0, 0});
             Commit commit = new Commit(
                     source.config().repoId(),
                     source.epoch(),
@@ -457,7 +462,7 @@ class PeerHistoryTest {
                     List.of(),
                     0);
             byte[] record = commit.encode();
-            ByteBuffer.wrap(record).putInt(18, 1);
+            ByteBuffer.wrap(record).putInt(18, 2);
             RetainedStore.Ref root = installFixture(
                     source,
                     source.sealer()
