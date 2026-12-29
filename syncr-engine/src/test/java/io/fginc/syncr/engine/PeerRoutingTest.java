@@ -85,12 +85,12 @@ class PeerRoutingTest {
                 Daemon.Client clientB = Daemon.connect(peer.configB).orElseThrow();
 
                 // Neither side can be reached at the address it holds, so a connection at all is
-                // the relay's doing.
+                // the relay's doing. Each side reports its own end, one a moment after the other.
                 await(
                         "a relayed link",
-                        () -> status(clientA).contains("[connected via relay]"),
+                        () -> status(clientA).contains("[connected via relay]")
+                                && status(clientB).contains("[connected via relay]"),
                         () -> "first device:\n" + status(clientA) + "\nsecond device:\n" + status(clientB));
-                assertTrue(status(clientB).contains("[connected via relay]"), status(clientB));
                 assertTrue(daemonA.peerRuntime().isPresent()
                         && daemonB.peerRuntime().isPresent());
 
