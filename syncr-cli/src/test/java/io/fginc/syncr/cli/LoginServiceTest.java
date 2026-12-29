@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.util.Optional;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -116,5 +117,22 @@ class LoginServiceTest {
         // mean two services fighting over one daemon socket.
         assertEquals("io.fginc.syncr", LoginService.LABEL);
         assertTrue(LoginService.plist().toString().endsWith("Library/LaunchAgents/io.fginc.syncr.plist"));
+    }
+
+    @Test
+    void theJobOfAProcessIsReadFromWhatLaunchdPrints() {
+        String printed = """
+                gui/501/io.fginc.syncr = {
+                \tactive count = 1
+                \tstate = running
+                \tprogram = /opt/homebrew/bin/syncr
+                \tpid = 4242
+                }
+                """;
+        assertEquals(Optional.of(4242L), LoginService.jobPid(printed));
+        assertEquals(Optional.empty(), LoginService.jobPid(printed.replace("pid = 4242", "last exit code = 0")));
+        String jobs = "PID\tStatus\tLabel\n-\t0\tio.fginc.syncr\n4242\t0\tcom.example.sync\n";
+        assertEquals(Optional.of("com.example.sync"), LoginService.listed(jobs, 4242));
+        assertEquals(Optional.empty(), LoginService.listed(jobs, 42));
     }
 }
