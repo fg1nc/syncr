@@ -70,6 +70,22 @@ struct Controls {
         precondition(SyncrBinary.isCLIInstalled)
         _ = try SyncrBinary.removeCLI()
         print("Existing and dangling launcher links preserved")
+        // A daemon stopped before an upgrade stays stopped once; a crash or a restart is not a stop.
+        try files.createDirectory(at: DaemonClient.configDirectory, withIntermediateDirectories: true)
+        precondition(!LastRun.staysStopped(version: "2.0.0"))
+        LastRun.record(running: true, version: "1.0.0")
+        precondition(!LastRun.staysStopped(version: "2.0.0"))
+        for leftover in ["daemon.pid", "daemon.update"] {
+            let file = DaemonClient.configDirectory.appendingPathComponent(leftover)
+            try Data().write(to: file)
+            LastRun.record(running: false, version: "1.0.0")
+            try files.removeItem(at: file)
+            precondition(!LastRun.staysStopped(version: "2.0.0"), leftover)
+        }
+        LastRun.record(running: false, version: "1.0.0")
+        precondition(LastRun.staysStopped(version: "2.0.0") && !LastRun.staysStopped(version: "1.0.0"))
+        LastRun.record(running: false, version: "2.0.0")
+        precondition(!LastRun.staysStopped(version: "2.0.0"))
         let root = CommandLine.arguments[1]
         for web in [false, true] {
             try SyncrBinary.run(["daemon", "start", web ? "--ui" : "--no-ui"])

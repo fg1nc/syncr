@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CASK = ROOT / "Casks" / "syncr-app.rb"
 ARCHIVE = "syncr-{version}-macos-aarch64-app.zip"
 DOWNLOAD = "https://github.com/fg1nc/syncr/releases/download/v{version}/{archive}"
+BUNDLE_ID = "io.fginc.syncr.menubar"
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -30,6 +31,24 @@ def bundle(version: str) -> str:
     """The app inside a version's archive, which is what the cask has to name."""
     released = tuple(map(int, version.split(".")))
     return "SyncrMenuBar.app" if released <= (0, 4, 1) else "Syncr.app"
+
+
+def lifecycle(version: str) -> str:
+    """How an upgrade treats the running app: by itself, except in the versions that cannot."""
+    if bundle(version) != "Syncr.app":
+        return '''  caveats <<~EOS
+    Opening the app starts syncing. Quit menu bar icon leaves syncing
+    active. Choose Stop Syncr before an upgrade or removal.'''
+    # Homebrew runs the stanza of the version being replaced: it quits the icon and opens
+    # it again only if it was running. The app and the daemon do the rest.
+    return f'''  uninstall quit: "{BUNDLE_ID}"
+
+  caveats <<~EOS
+    Opening the app starts syncing. Quit menu bar icon leaves syncing
+    active.
+
+    brew upgrade restarts syncing as the new version. What you stopped or
+    paused stays that way. Choose Stop Syncr before brew uninstall.'''
 
 
 def render(version: str, arm64_sha: str) -> str:
@@ -52,9 +71,7 @@ def render(version: str, arm64_sha: str) -> str:
 
   app "{bundle(version)}"
 
-  caveats <<~EOS
-    Opening the app starts syncing. Quit menu bar icon leaves syncing
-    active. Choose Stop Syncr before an upgrade or removal.
+{lifecycle(version)}
 
     Check the release notes for Apple notarisation before opening a
     downloaded app. The archive checksum alone cannot confirm it.

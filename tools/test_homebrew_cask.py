@@ -39,6 +39,17 @@ class HomebrewCaskTest(unittest.TestCase):
         # would put an app there that cannot launch.
         self.assertIn('depends_on macos: :ventura', text)
 
+    def test_cask_quits_the_app_it_replaces(self):
+        text = homebrew_cask.render("0.4.2", self.arm)
+        self.assertIn(f'uninstall quit: "{homebrew_cask.BUNDLE_ID}"', text)
+        # Quitting on upgrade is Homebrew's default. Asking for it by name makes
+        # the versions that do not reopen the app close it for good.
+        self.assertNotIn("on_upgrade", text)
+        info = (homebrew_cask.ROOT / "macos" / "SyncrMenuBar" / "Info.plist").read_text(encoding="utf-8")
+        self.assertIn(f"<string>{homebrew_cask.BUNDLE_ID}</string>", info)
+        # An app that leaves its former daemon running still needs the manual stop.
+        self.assertNotIn("uninstall quit:", homebrew_cask.render("0.4.1", self.arm))
+
     def test_cask_says_what_it_leaves_behind(self):
         text = homebrew_cask.render("0.1.0", self.arm)
         # The app can link ~/.local/bin/syncr, and an uninstall that silently

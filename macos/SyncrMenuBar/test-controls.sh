@@ -14,7 +14,7 @@ cleanup() {
 }
 trap cleanup EXIT
 swiftc -parse-as-library "$src/DaemonClient.swift" "$src/DaemonStatus.swift" "$src/SyncrBinary.swift" \
-    "$here/Tests/Controls.swift" -o "$tmp/controls"
+    "$src/LastRun.swift" "$here/Tests/Controls.swift" -o "$tmp/controls"
 ln -s "$binary" "$tmp/syncr"
 export SYNCR_CONFIG="$tmp/config" HOME="$tmp" XDG_CONFIG_HOME="$tmp/xdg"
 unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS JAVA_OPTS SYNCR_OPTS

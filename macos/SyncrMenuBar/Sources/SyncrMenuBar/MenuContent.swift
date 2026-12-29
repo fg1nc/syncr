@@ -12,7 +12,7 @@ struct MenuContent: View {
             Button("Allow notifications…") { model.allowNotifications() }
         }
 
-        if let error = model.actionError ?? model.lastError {
+        if let error = model.actionError ?? model.lastError ?? model.stoppedNote ?? model.status?.updateNote {
             Text(error)
         }
 
@@ -38,7 +38,7 @@ struct MenuContent: View {
                 }
             }
         } else if SyncrBinary.url != nil {
-            Button(model.isDaemonBusy ? "Starting…" : "Start Syncr") { model.startDaemon() }
+            Button(model.updating ? "Updating…" : model.isDaemonBusy ? "Starting…" : "Start Syncr") { model.startDaemon() }
                 .disabled(model.isDaemonBusy)
         } else {
             Text("No syncr binary in this app")

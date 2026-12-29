@@ -73,7 +73,35 @@ final class StatusModel: ObservableObject {
         // Keep what was set up before the bundle was renamed: the login choice and the command.
         startup(SyncrBinary.formerLoginMode())
         if SyncrBinary.isBundled && SyncrBinary.isCLIFormerSelf { installCLI() }
-        start()
+        updateDaemon()
+    }
+
+    /// Set while a daemon left by the version before this one makes way for the bundled one.
+    @Published private(set) var updating = false
+
+    /// Says that this launch left the daemon stopped, until somebody starts it.
+    @Published private(set) var stoppedNote: String?
+
+    private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+
+    /// Quitting the icon leaves the daemon running, so after an upgrade the one that runs is the
+    /// former version. The command decides what to do with it: it restarts a daemon of this app,
+    /// and leaves alone one that is current or belongs to another installation. Polling starts
+    /// afterwards, so nothing here takes the pause between the two for a stop.
+    private func updateDaemon() {
+        guard SyncrBinary.isBundled, LastRun.hasDaemon else { return start() }
+        updating = true
+        busyRoot = daemonBusyKey
+        Task {
+            do {
+                _ = try await Task.detached { try SyncrBinary.run(["daemon", "update"]) }.value
+            } catch {
+                actionError = error.localizedDescription.components(separatedBy: .newlines).last
+            }
+            busyRoot = nil
+            updating = false
+            start()
+        }
     }
 
     func start() {
@@ -117,6 +145,8 @@ final class StatusModel: ObservableObject {
             status = current
             notify(current)
             lastError = nil
+            stoppedNote = nil
+            if let version = Self.version { LastRun.record(running: true, version: version) }
             // A daemon that was already up needs no starting, and must not be
             // restarted later in this run.
             handledLaunchStart = true
@@ -127,7 +157,11 @@ final class StatusModel: ObservableObject {
             status = nil
             if case DaemonClient.Failure.notRunning = error {
                 lastError = nil
-                startOnLaunchIfNeeded()
+                if handledLaunchStart {
+                    if busyRoot == nil, let version = Self.version { LastRun.record(running: false, version: version) }
+                } else {
+                    startOnLaunchIfNeeded()
+                }
             } else {
                 lastError = error.localizedDescription
             }
@@ -136,7 +170,8 @@ final class StatusModel: ObservableObject {
 
     /// Opening the app is how somebody asks for their folders to sync, so the
     /// daemon starts with it rather than waiting to be asked twice. It happens
-    /// once: a stop stays stopped until it is started again on purpose.
+    /// once: a stop stays stopped until it is started again on purpose, and a stop
+    /// from before an upgrade outlives it.
     ///
     /// A machine with no syncr command of its own also gets one, linked from
     /// the app — installing the app is then the whole installation, and the
@@ -147,6 +182,10 @@ final class StatusModel: ObservableObject {
         handledLaunchStart = true
         if SyncrBinary.isBundled && !SyncrBinary.hasExistingCLI {
             installCLI()
+        }
+        if let version = Self.version, LastRun.staysStopped(version: version) {
+            stoppedNote = "Syncr was stopped before this update, and stays stopped."
+            return
         }
         startDaemon()
     }
@@ -221,7 +260,7 @@ final class StatusModel: ObservableObject {
     }
 
     var overall: OverallState {
-        status?.overall ?? (lastError == nil ? .stopped : .error)
+        status?.overall ?? (updating ? .updating : lastError == nil ? .stopped : .error)
     }
 
     var totalConflicts: Int {
