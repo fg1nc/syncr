@@ -2,15 +2,20 @@ package io.fginc.syncr.probes;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import java.util.concurrent.CompletableFuture;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -19,12 +24,15 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 /** Process-kill recovery evidence. The OS and device remain powered throughout this test. */
 class DatabaseDurabilityProbeTest {
+    private static final int STALLED_SECONDS = 45;
+    private static final String ENDED = "writer output ended";
+
     @TempDir
     Path dir;
 
     @ParameterizedTest
     @EnumSource(DatabaseProfile.class)
-    @Timeout(120)
+    @Timeout(600)
     void committedPrefixSurvivesAccordingToTheConfiguredAcknowledgement(DatabaseProfile profile) throws Exception {
         for (int count : new int[] {1, 127, 3000}) {
             Path path = dir.resolve(profile.name() + "-" + count);
@@ -70,31 +78,37 @@ class DatabaseDurabilityProbeTest {
                         Integer.toString(count))
                 .redirectErrorStream(true)
                 .start();
-        CompletableFuture<String> ready = new CompletableFuture<>();
+        BlockingQueue<String> output = new LinkedBlockingQueue<>();
         Thread reader = Thread.ofVirtual().start(() -> {
-            StringBuilder output = new StringBuilder();
             try (BufferedReader lines =
                     new BufferedReader(new InputStreamReader(child.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
-                while ((line = lines.readLine()) != null) {
-                    output.append(line).append('\n');
-                    if (line.equals("ready " + count)) {
-                        ready.complete(line);
-                    }
-                }
-                ready.completeExceptionally(new AssertionError("writer died before ready: " + output));
-            } catch (Exception e) {
-                ready.completeExceptionally(e);
+                while ((line = lines.readLine()) != null) output.add(line);
+            } catch (IOException e) {
+                output.add(e.toString());
             }
+            output.add(ENDED);
         });
         try {
-            assertEquals("ready " + count, ready.get(45, TimeUnit.SECONDS));
+            awaitReady(output, count);
         } finally {
             // Kill before closing stdout. Otherwise a blocked reader/pipe can delay the actual kill.
             child.destroyForcibly();
             assertTrue(child.waitFor(10, TimeUnit.SECONDS), "writer must exit after forced termination");
             reader.join(10_000);
             assertTrue(!reader.isAlive(), "writer output reader must terminate");
+        }
+    }
+
+    /** A synchronous commit waits for the disk, so the time is bounded between two signs of progress, not in total. */
+    private static void awaitReady(BlockingQueue<String> output, int count) throws InterruptedException {
+        List<String> seen = new ArrayList<>();
+        while (true) {
+            String line = output.poll(STALLED_SECONDS, TimeUnit.SECONDS);
+            if (line == null) fail("writer made no progress for " + STALLED_SECONDS + " s; it said " + seen);
+            if (line.equals(ENDED)) fail("writer died before ready; it said " + seen);
+            if (line.equals("ready " + count)) return;
+            seen.add(line);
         }
     }
 }

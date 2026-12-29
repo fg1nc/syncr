@@ -4,8 +4,13 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 
-/** Child commits exactly N rows, leaves N+1 uncommitted, then parks until the parent kills it. */
+/**
+ * Child commits exactly N rows, leaves N+1 uncommitted, then parks until the parent kills it. It says
+ * {@code at n} every {@link #PROGRESS} commits, so that the parent can tell a slow disk from a stuck writer.
+ */
 public final class DatabaseWriter {
+    static final int PROGRESS = 50;
+
     private DatabaseWriter() {}
 
     public static void main(String[] args) throws Exception {
@@ -20,6 +25,7 @@ public final class DatabaseWriter {
                 insert.executeUpdate();
                 if (n <= count) {
                     profile.acknowledge(c);
+                    if (n % PROGRESS == 0) System.out.println("at " + n);
                 }
             }
             System.out.println("ready " + count);
