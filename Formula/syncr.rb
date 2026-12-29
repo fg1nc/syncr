@@ -1,9 +1,9 @@
 class Syncr < Formula
   desc "Folder sync over untrusted pluggable storage"
   homepage "https://github.com/fg1nc/syncr"
-  url "https://github.com/fg1nc/syncr/releases/download/v0.4.1/syncr-0.4.1-macos-aarch64-native.tar.gz"
-  version "0.4.1"
-  sha256 "7e97ed68d28cb4c6cb19e2de772ce6aad8611cc183a995ee31e0a020521f8b0a"
+  url "https://github.com/fg1nc/syncr/releases/download/v0.5.0/syncr-0.5.0-macos-aarch64-native.tar.gz"
+  version "0.5.0"
+  sha256 "854c6f891c973d4645953c759b6f902c379c22fdaf72304da28388abf4c06a3b"
   license "Apache-2.0"
   depends_on arch: :arm64
   depends_on :macos
