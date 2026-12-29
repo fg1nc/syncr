@@ -392,6 +392,35 @@ public final class Publisher {
                 new BulkReview.Batch()));
     }
 
+    /**
+     * Drops a publication that stopped before all its objects were frozen. Nothing of it was sent: its
+     * versions go and the next publication takes its sequence. Call it before reading the history that a
+     * version minted with {@link #nextDot()} will descend from.
+     */
+    void releaseUnfrozen() {
+        if (!ws.policy().sends()) return;
+        for (Outbox.Job job : ws.state().reader().unfinishedPublications()) {
+            try {
+                if (job.state() == Outbox.State.RESERVED
+                        && spool(job.dot().sequence()).read().isEmpty()) {
+                    release(job);
+                }
+            } catch (IOException e) {
+                throw new EngineException("cannot clear an interrupted publication: " + e.getMessage(), e);
+            }
+        }
+    }
+
+    private void release(Outbox.Job job) throws IOException {
+        spool(job.dot().sequence()).discard();
+        ws.state().transaction(tx -> {
+            tx.outbox().release(job.id(), "spool incomplete at restart");
+            reopenCopies(tx, job.dot().sequence());
+            dropUnpublishedVersions(tx.connection(), job.dot().sequence());
+            return null;
+        });
+    }
+
     /** Continues the single unfinished job, if any. */
     public Optional<Outcome> resume() throws IOException {
         if (!ws.policy().sends()) return Optional.empty();
@@ -436,14 +465,8 @@ public final class Publisher {
                 throw new EngineException(
                         "frozen publication is missing; preserve its identity and restore exact bytes");
             }
-            // RESERVED without a complete spool: the snapshot may be stale; abandon and leave the gap.
-            spool.discard();
-            ws.state().transaction(tx -> {
-                tx.outbox().advance(job.id(), Outbox.State.ABANDONED, "spool incomplete at restart");
-                reopenCopies(tx, job.dot().sequence());
-                dropUnpublishedVersions(tx.connection(), job.dot().sequence());
-                return null;
-            });
+            // RESERVED without a complete spool: the snapshot may be stale, so the next capture starts afresh.
+            release(job);
             return Optional.of(new Outcome(Optional.of(job.dot().sequence()), 0, 0, 0, "ABANDONED"));
         }
         Outbox.State state = job.state();
@@ -878,7 +901,7 @@ public final class Publisher {
             ws.retainedStore().ifPresent(store -> store.checkCaptureSpace(estimatedWireBytes(captured)));
             // Objects are frozen as they are sealed, so a publication of any size costs one object of
             // memory. The index that makes the spool complete is written last, once the manifests
-            // the objects belong to are recorded; until then a restart abandons the reservation.
+            // the objects belong to are recorded; until then a restart releases the reservation.
             Spool spool = spool(seq);
             spool.discard();
             RepositoryWriter.Publication publication;
@@ -1338,7 +1361,7 @@ public final class Publisher {
         }
     }
 
-    /** Versions minted for an abandoned reservation were never published; they leave with it. */
+    /** Versions minted for a released reservation were never published; they leave with it. */
     private void dropUnpublishedVersions(java.sql.Connection c, long seq) throws SQLException {
         for (String sql : List.of(
                 "DELETE FROM version_object WHERE version_id IN (SELECT id FROM version WHERE actor_id = ? AND seq = ? AND publication_state = 'LOCAL')",

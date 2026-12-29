@@ -43,11 +43,11 @@ to this acknowledged high-water boundary, including during concurrent requests. 
 then returned. A crash between catalog commit and
 notification replays the same sequence's pending `LOCAL_COMMITTED` outcome.
 
-Incomplete reservations without a frozen bundle may be abandoned, leaving a permanent
-sequence gap. Missing/corrupt frozen bytes after READY, collisions, or missing/corrupt
+An incomplete reservation without a frozen bundle is released, and the next publication takes
+its sequence. Missing/corrupt frozen bytes after READY, collisions, or missing/corrupt
 committed bytes remain integrity errors for exact-byte repair. Previously committed data
 is never evicted to make a retry fit. The next successful commit links the last locally
-committed root, skipping abandoned reservations.
+committed root.
 
 ## Retention and bounded access
 

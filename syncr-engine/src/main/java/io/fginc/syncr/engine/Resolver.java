@@ -44,6 +44,7 @@ public final class Resolver {
 
     /** Keeps the version presented at the path and supersedes every other head. */
     public Outcome discard(RepositoryPath path) throws IOException {
+        new Publisher(ws).releaseUnfrozen();
         PathHistory history = history(path);
         Projection projection = Projection.of(history.heads());
         Version keep = projection
@@ -54,6 +55,7 @@ public final class Resolver {
     }
 
     public Outcome resolve(RepositoryPath path, VersionId keepId) throws IOException {
+        new Publisher(ws).releaseUnfrozen();
         return resolve(path, keepId, history(path).heads(), Optional.empty());
     }
 
@@ -63,6 +65,7 @@ public final class Resolver {
     }
 
     public Outcome confirm(RepositoryPath path, String choice, String revision) throws IOException {
+        new Publisher(ws).releaseUnfrozen();
         var heads = history(path).heads();
         var review = ConflictReview.inspect(ws, path, choice, false, heads);
         if (!review.revision().equals(revision)) throw ConflictReview.changed();

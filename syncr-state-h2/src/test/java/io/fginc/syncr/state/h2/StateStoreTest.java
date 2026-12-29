@@ -83,6 +83,72 @@ class StateStoreTest {
     }
 
     @Test
+    void aReleasedReservationIsHandedOutAgainAndSurvivesReopen() throws IOException {
+        try (StateStore store = StateStore.open(root())) {
+            store.transaction(tx -> tx.reserve());
+            Outbox.Job job = store.transaction(tx -> tx.outbox().createIntent("x"));
+            assertEquals(2, job.dot().sequence());
+            store.transaction(tx -> {
+                tx.outbox().release(job.id(), "nothing sent");
+                return null;
+            });
+            assertEquals(1, store.lastReserved());
+            assertTrue(store.transaction(tx -> tx.outbox().get(job.id())).isEmpty());
+        }
+        try (StateStore store = StateStore.open(root())) {
+            assertFalse(store.isFreshIncarnation());
+            assertEquals(1, store.lastReserved());
+            assertEquals(
+                    2,
+                    store.transaction(tx -> tx.outbox().createIntent("y")).dot().sequence());
+        }
+    }
+
+    @Test
+    void onlyTheLatestReservationIsHandedOutAgain() {
+        try (StateStore store = StateStore.open(root())) {
+            Outbox.Job first = store.transaction(tx -> tx.outbox().createIntent("first"));
+            Outbox.Job second = store.transaction(tx -> tx.outbox().createIntent("second"));
+            store.transaction(tx -> {
+                tx.outbox().release(first.id(), "nothing sent");
+                return null;
+            });
+            assertEquals(2, store.lastReserved());
+            assertEquals(
+                    Outbox.State.ABANDONED,
+                    store.transaction(tx -> tx.outbox().get(first.id()))
+                            .orElseThrow()
+                            .state());
+            store.transaction(tx -> tx.outbox().advance(second.id(), Outbox.State.READY, "frozen"));
+            assertThrows(
+                    StateException.class,
+                    () -> store.transaction(tx -> {
+                        tx.outbox().release(second.id(), "too late");
+                        return null;
+                    }));
+            assertEquals(2, store.lastReserved(), "a frozen publication keeps its sequence");
+        }
+    }
+
+    /** The marker goes down first, so a kill before the database commit leaves it behind and not ahead. */
+    @Test
+    void aReleaseInterruptedBeforeItsCommitKeepsTheActor() throws IOException {
+        ActorId actor;
+        try (StateStore store = StateStore.open(root())) {
+            actor = store.actor();
+            store.transaction(tx -> tx.reserve());
+            store.transaction(tx -> tx.reserve());
+        }
+        IncarnationMarker.State marker = IncarnationMarker.read(root()).orElseThrow();
+        assertEquals(2, marker.floor());
+        IncarnationMarker.write(root(), new IncarnationMarker.State(marker.actor(), marker.nonce(), 1));
+        try (StateStore store = StateStore.open(root())) {
+            assertEquals(actor, store.actor());
+            assertEquals(2, store.lastReserved());
+        }
+    }
+
+    @Test
     void killedWriterNeverReusesAnAcknowledgedSequence() throws Exception {
         ChildProcess.Run run = ChildProcess.run(
                 ReservationWriter.class,

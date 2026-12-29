@@ -79,6 +79,25 @@ public final class Outbox {
         }
     }
 
+    /**
+     * Ends a reservation of which nothing was sent. The current actor's latest sequence goes back to be
+     * reserved again; any other one stays spent and its job becomes {@link State#ABANDONED}.
+     */
+    public void release(long id, String detail) throws SQLException {
+        Job job = get(id).orElseThrow(() -> new StateException("outbox job " + id + " does not exist"));
+        if (job.state() != State.RESERVED) {
+            throw new StateException("outbox job " + id + " is " + job.state() + "; only a reservation is released");
+        }
+        if (!tx.release(job.dot())) {
+            advance(id, State.ABANDONED, detail);
+            return;
+        }
+        try (PreparedStatement p = tx.connection().prepareStatement("DELETE FROM outbox WHERE id = ?")) {
+            p.setLong(1, id);
+            p.executeUpdate();
+        }
+    }
+
     public Job advance(long id, State next, String detail) throws SQLException {
         Job job = get(id).orElseThrow(() -> new StateException("outbox job " + id + " does not exist"));
         if (!job.state().canAdvanceTo(next)) {

@@ -527,6 +527,29 @@ class ConflictCopyEditsTest {
         assertConverged(atPath, "copy edited");
     }
 
+    /** The choice is made on the history without the interrupted edit, and takes the sequence it held. */
+    @Test
+    void aConflictIsResolvedRightAfterAnInterruptedPublication() throws IOException {
+        conflict(1);
+        VersionId keep = sourceOf(copies(b).getFirst());
+        long before = lastSequence(b);
+        write(b.resolve("other.txt"), "unrelated");
+        try (Workspace ws = Corpus.open(b)) {
+            Publisher publisher = new Publisher(ws, at -> {
+                if (at.equals("after-reserve")) {
+                    throw new Killed();
+                }
+            });
+            assertThrows(Killed.class, publisher::publish);
+        }
+        try (Workspace ws = Corpus.open(b)) {
+            new Resolver(ws).resolve(HELLO, keep);
+        }
+        assertEquals(before + 1, lastSequence(b));
+        assertTrue(publish(b).published(), "the unrelated file follows");
+        assertConverged("from device 0");
+    }
+
     /** The refused reservation is one transaction, so a folder that met it carries nothing of it into the next run. */
     @Test
     void aFolderWhoseEarlierAttemptsWereRefusedPublishes() throws IOException {

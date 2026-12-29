@@ -192,7 +192,7 @@ class RetainedHistoryTest {
     }
 
     @TestFactory
-    Stream<DynamicTest> everyLocalCrashBoundaryKeepsFrozenBytesAndSpentSequences() {
+    Stream<DynamicTest> everyLocalCrashBoundaryKeepsFrozenBytesAndTheirSequence() {
         return Stream.of(
                         "before-reserve",
                         "after-reserve",
@@ -227,9 +227,7 @@ class RetainedHistoryTest {
                         Publisher.Outcome outcome = capture(ws);
                         assertEquals("LOCAL_COMMITTED", outcome.state());
                         boolean resumed = !point.equals("before-reserve") && !point.equals("after-reserve");
-                        assertEquals(
-                                point.equals("before-reserve") ? 1L : 2L,
-                                outcome.seq().orElseThrow());
+                        assertEquals(resumed ? 2L : 1L, outcome.seq().orElseThrow());
                         assertEquals(resumed ? 2 : 1, inventory(ws).entries().size());
                         Map<String, String> recovered = exactBytes(ws);
                         frozen.forEach(
@@ -594,7 +592,7 @@ class RetainedHistoryTest {
     }
 
     @Test
-    void prefreezeCapacityRefusalSpendsReservationButPreservesCommittedHistory() throws Exception {
+    void prefreezeCapacityRefusalReleasesItsReservationAndPreservesCommittedHistory() throws Exception {
         try (Workspace ws = init(dir.resolve("capacity"))) {
             Files.writeString(ws.root().resolve("note.txt"), "first");
             capture(ws);
@@ -605,7 +603,7 @@ class RetainedHistoryTest {
             assertEquals(1, inventory(ws).entries().size());
             assertFalse(Files.exists(Config.stateDirectory(ws.root()).resolve("spool/2/index")));
             store.setByteLimit(Long.MAX_VALUE);
-            assertEquals(3L, capture(ws).seq().orElseThrow());
+            assertEquals(2L, capture(ws).seq().orElseThrow());
             assertEquals(2, inventory(ws).entries().size());
         }
     }

@@ -169,6 +169,7 @@ public final class History {
      */
     public Outcome restoreInPlace(RepositoryPath path, VersionId id) throws IOException {
         ws.policy().requireBoth();
+        new Publisher(ws).releaseUnfrozen();
         RestorePlan plan = plan(path, id, Optional.empty());
         Version parent = plan.parent().orElseThrow();
         if (parent.kind() == Kind.FILE && parent.content().equals(plan.version().content())) {

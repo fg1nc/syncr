@@ -15,7 +15,7 @@ public final class Tx {
 
     private final Connection connection;
     private final StateStore store;
-    private long reserved = -1;
+    private long counter = -1;
 
     Tx(Connection connection, StateStore store) {
         this.connection = connection;
@@ -44,14 +44,33 @@ public final class Tx {
             select.setString(1, store.actor().value());
             try (ResultSet rs = select.executeQuery()) {
                 rs.next();
-                reserved = rs.getLong(1);
+                counter = rs.getLong(1);
             }
         }
-        return new Dot(store.actor(), reserved);
+        return new Dot(store.actor(), counter);
     }
 
-    long highestReservation() {
-        return reserved;
+    /** Hands back the current actor's latest sequence; false, and nothing changes, for any other dot. */
+    boolean release(Dot dot) throws SQLException {
+        if (!dot.actor().equals(store.actor())) {
+            return false;
+        }
+        try (PreparedStatement update = connection.prepareStatement(
+                "UPDATE device SET last_reserved_seq = last_reserved_seq - 1 WHERE actor_id = ? AND retired = FALSE"
+                        + " AND last_reserved_seq = ?")) {
+            update.setString(1, dot.actor().value());
+            update.setLong(2, dot.sequence());
+            if (update.executeUpdate() != 1) {
+                return false;
+            }
+        }
+        counter = dot.sequence() - 1;
+        return true;
+    }
+
+    /** The last reserved sequence as this transaction leaves it, or -1 when it did not touch it. */
+    long counter() {
+        return counter;
     }
 
     public VersionRepository versions() {

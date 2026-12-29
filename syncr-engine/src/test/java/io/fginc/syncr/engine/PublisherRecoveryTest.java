@@ -128,6 +128,38 @@ class PublisherRecoveryTest {
     }
 
     @TestFactory
+    Stream<DynamicTest> aPublicationKilledBeforeItsObjectsAreFrozenLeavesNoMissingSequence() {
+        return Stream.of("after-reserve", "after-write")
+                .map(point -> DynamicTest.dynamicTest(point, () -> {
+                    Path root = Files.createDirectories(dir.resolve("sequence-" + point));
+                    Files.writeString(root.resolve("notes.txt"), "1");
+                    try (Workspace ws = Corpus.init(root, dir.resolve("sequence-store-" + point))) {
+                        assertEquals(
+                                Optional.of(1L), new Publisher(ws).publish().seq());
+                        Files.writeString(root.resolve("notes.txt"), "second");
+                        assertThrows(Killed.class, () -> new Publisher(ws, killAt(point)).publish());
+                    }
+                    try (Workspace ws = Corpus.open(root)) {
+                        assertEquals(2, ws.state().lastReserved());
+                        // Named after the last sequence, which the interrupted publication must not hold.
+                        assertEquals(
+                                1, new Checkpoints(ws).write().orElseThrow().seq());
+                        assertEquals(
+                                Optional.of(2L), new Publisher(ws).publish().seq());
+                        assertEquals(
+                                2, new Checkpoints(ws).write().orElseThrow().seq());
+                        assertEquals(
+                                List.of(1L, 2L),
+                                new Indexer(ws)
+                                        .index().commits().stream()
+                                                .map(Indexer.IndexedCommit::seq)
+                                                .toList());
+                        assertTrue(new Verifier(ws).verify().ok());
+                    }
+                }));
+    }
+
+    @TestFactory
     Stream<DynamicTest> ambiguousAndLostUploadsAreRetriedWithIdenticalBytes() {
         return Stream.of("unknown-after-store", "lost-then-ok")
                 .map(mode -> DynamicTest.dynamicTest(mode, () -> {

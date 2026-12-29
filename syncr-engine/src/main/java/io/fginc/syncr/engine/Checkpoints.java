@@ -59,7 +59,12 @@ public final class Checkpoints {
         this.ws = ws;
     }
 
-    /** The frontier this client can vouch for: per actor the highest sequence with every lower one INDEXED. */
+    /**
+     * The history this client can vouch for: each actor's latest commit with nothing pending or refused
+     * before it. A commit is indexed only after the predecessor it names, so a missing sequence number is
+     * one its author never published. Commits known through a checkpoint carry no hash, and the frontier
+     * passes over them to the ones that do.
+     */
     Map<ActorId, CommitLog.Entry> frontier() {
         Map<ActorId, List<CommitLog.Entry>> byActor = new TreeMap<>(Comparator.comparing(ActorId::value));
         for (CommitLog.Entry e : ws.state().transaction(tx -> tx.commitLog().all())) {
@@ -69,15 +74,13 @@ public final class Checkpoints {
         byActor.forEach((actor, entries) -> {
             entries.sort(Comparator.comparingLong(CommitLog.Entry::seq));
             CommitLog.Entry last = null;
-            long expected = 1;
             for (CommitLog.Entry e : entries) {
-                if (e.seq() != expected
-                        || e.state() != CommitLog.State.INDEXED
-                        || e.wireHash().isEmpty()) {
+                if (e.state() != CommitLog.State.INDEXED) {
                     break;
                 }
-                last = e;
-                expected++;
+                if (e.wireHash().isPresent()) {
+                    last = e;
+                }
             }
             if (last != null) {
                 out.put(actor, last);
@@ -89,6 +92,8 @@ public final class Checkpoints {
     /** Writes the indexed history covered by the frontier; returns empty when there is nothing to anchor. */
     public Optional<Written> write() {
         new Members(ws).requireCurrent();
+        // A checkpoint is named after the last reserved sequence, which must not be handed out again.
+        new Publisher(ws).releaseUnfrozen();
         Map<ActorId, CommitLog.Entry> frontier = frontier();
         if (frontier.isEmpty()) {
             return Optional.empty();
@@ -105,7 +110,7 @@ public final class Checkpoints {
                 for (Version v : history.versions()) {
                     CommitLog.Entry bound = frontier.get(v.dot().actor());
                     if (bound == null || v.dot().sequence() > bound.seq()) {
-                        continue; // commits beyond a gap are replayed after this checkpoint
+                        continue; // commits beyond the frontier are replayed after this checkpoint
                     }
                     if (v.kind() == Kind.FILE) {
                         List<ManifestRepository.Entry> rows = tx.manifests().load(v.id());

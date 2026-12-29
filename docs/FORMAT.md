@@ -83,7 +83,7 @@ metaKey[e]       HKDF-SHA-256(epochRoot[e], info = "syncr/v1/meta")
 objectKey        HKDF-SHA-256(dataKey or metaKey, info = "syncr/v1/object" || repoId || name)
 ```
 
-DATA objects use `dataKey`; every other kind uses `metaKey`. HKDF extract uses a zero salt; expand yields 32 bytes. The nonce is 12 random bytes per object. Because the key is unique per object name and an object name is never re-encrypted with different plaintext (retries resend frozen bytes), a nonce collision across objects has no consequence and a nonce collision within one object cannot occur. Test coverage: nonce and ciphertext are identical across a retry, and a second encryption of a modified plaintext under an existing name is refused by the engine before it reaches the format layer.
+DATA objects use `dataKey`; every other kind uses `metaKey`. HKDF extract uses a zero salt; expand yields 32 bytes. The nonce is 12 random bytes per object. Because the key is unique per object name and an object name that was sent is never re-encrypted with different plaintext (retries resend frozen bytes), a nonce collision across objects has no consequence and a nonce collision within one object cannot occur. Test coverage: nonce and ciphertext are identical across a retry, and a second encryption of a modified plaintext under an existing name is refused by the engine before it reaches the format layer.
 
 Passphrase wrapping: Argon2id, version 0x13, with the RFC 9106 second recommended parameters, `m = 65536 KiB, t = 3, p = 4`, a 16-byte salt, 32-byte output. The bootstrap records the parameters; a reader bounds them (`m ≤ 1 GiB, t ≤ 16, p ≤ 16`) before running the function. A recovery secret is 32 random bytes and wraps directly through HKDF with info `"syncr/v1/recovery"`.
 

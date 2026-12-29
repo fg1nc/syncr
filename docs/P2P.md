@@ -341,7 +341,7 @@ proof of a retained repository or power-loss durability.
 stateDiagram-v2
     [*] --> RESERVED: stable snapshot and materialized parents; sequence plus intent durable
     RESERVED --> FROZEN: exact objects and references durably staged
-    RESERVED --> ABANDONED: incomplete snapshot cannot be finished; sequence remains spent
+    RESERVED --> [*]: incomplete snapshot cannot be finished; the next publication takes its sequence
     FROZEN --> LOCAL_COMMITTED: exact dependencies installed; local catalog transaction durable
     FROZEN --> QUARANTINED: same key has different bytes or frozen bytes are corrupt
     LOCAL_COMMITTED --> LOCAL_COMMITTED: peer offline or transfer retried; next local commit may proceed
@@ -349,7 +349,7 @@ stateDiagram-v2
 
 `RESERVED` records the captured parents, author sequence and intent atomically. There is
 at most one unfinished **local** author-chain publication; no peer receipt is part of that
-lock. A failed incomplete reservation can be abandoned with a permanent sequence gap.
+lock. A failed incomplete reservation is released and the next publication takes its sequence.
 An already frozen identity is never re-encrypted from changed files; loss/corruption of its
 bytes preserves the intent as an integrity error for repair.
 
@@ -370,7 +370,7 @@ This work does not make arbitrary continuously written files application-consist
 | Crash point | Required restart behavior |
 | --- | --- |
 | Before reservation commit | No claimed durable version; rescan the stable local state. |
-| Reserved, without a complete frozen bundle | Resume only from verified snapshot inputs; otherwise abandon and use fresh sequence/object identities. |
+| Reserved, without a complete frozen bundle | Resume only from verified snapshot inputs; otherwise release the reservation and capture again under the same sequence, with fresh object identities. |
 | Frozen or installed bytes, before catalog commit | Reconcile exact retained/staged bytes with the saved intent; finish the same publication. No resnapshot under those IDs. |
 | Catalog committed, before success notification | Report the same LOCAL_COMMITTED event and queue replication; do not mint another event. |
 | Catalog claims an object whose bytes are missing/corrupt | Stop successful accounting for affected history and report an integrity error; recover exact bytes where possible, never silently recapture. |
@@ -406,7 +406,7 @@ On invalid cursor or changed generation, restart from zero with idempotent disco
 never erase pending work or turn inventory absence into deletion. Bound in-memory pages
 and keep the growing pending set in durable storage with disk backpressure.
 
-Author sequence maxima are only hints: reservations can leave gaps. Validate actual
+Author sequence maxima are only hints: a sequence can be missing. Validate actual
 previous-author hashes and exact parent ancestry, not dense sequence arithmetic. A
 checkpoint or synthetic covered INDEXED row is never evidence of possession of the
 covered object bytes. Checkpoint adoption MAY accelerate logical rebuild only after its
