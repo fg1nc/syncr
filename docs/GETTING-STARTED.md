@@ -13,10 +13,10 @@ and the daemon, which the others assume.
 
 ## From the desktop
 
-Install the [desktop package](DISTRIBUTION.md#install-and-run) or the macOS menu bar app. Open Syncr, choose **Open Syncr** or **Open syncr UI** from its icon and select **Add a folder**. Choose the folder, then where its copy goes, then a passphrase. Leave Syncr running on both devices for peer sync.
+Install the [desktop package](DISTRIBUTION.md#install-and-run) or the macOS menu bar app. Open Syncr, choose **Open Syncr** from its icon and select **Add a folder**. Choose the folder, then where its copy goes, then a passphrase. Leave Syncr running on both devices for peer sync.
 
 - **Settings → Start when I sign in** offers No, In the background, or With an icon where an icon is installed. It takes effect the next time you sign in. The browser stays closed until you open it.
-- Closing the page or quitting the icon leaves the daemon running. Choose **Settings → Stop syncr** to stop it. Use the launcher or icon to start again.
+- Closing the page or quitting the icon leaves the daemon running. Choose **Settings → Stop Syncr** to stop it. Use the launcher or icon to start again.
 - To recover to a fresh folder, open the folder in **Syncs** and choose **Save a recovery kit**. On the other computer choose **Add a folder → Recover a folder**, open the kit and check the storage location. Enter your passphrase and any credentials separately. Restore your ignore rules first. The kit contains configuration, so keep it private. See [Recovery](RECOVERY.md) for rebuilding an existing folder.
 - What waits for an answer is in **Needs you**. When storage is unreachable at startup, Syncr retries folders with a saved passphrase file after 5 seconds and doubles the delay up to 5 minutes. Choose **Fix** and **Try again** to retry immediately. Correct invalid credentials or a changed server key before retrying. The same panel updates its passphrase or follows a move to another repository.
 - In **Devices**, open a device to check its full id, then choose **Remove this device** from a device you keep. Save the new passphrase separately and update the remaining devices. **Advanced → Move to a new repository** changes the selected repository and keeps the old one. Preview it first and keep a backup.
@@ -401,7 +401,7 @@ browser would never send) is refused at startup, naming the file and the key.
 The file holds no secret: like a folder's passphrase, the password is named by
 the file that carries it.
 
-**Settings → Open syncr from another device** edits the same file, and says when
+**Settings → Open Syncr from another device** edits the same file, and says when
 what it saved waits for the next start — a port or an address saved
 there cannot move a socket that is already bound, and the page says so rather
 than pretending. The one change that does take effect at once is a new

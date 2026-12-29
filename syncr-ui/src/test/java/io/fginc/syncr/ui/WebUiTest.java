@@ -1352,7 +1352,7 @@ class WebUiTest {
 
             HttpResponse<String> page = get(base + "/", WebUi.LOCAL_SESSION, localSession);
             assertEquals(200, page.statusCode());
-            assertTrue(page.body().contains("<title>syncr</title>"));
+            assertTrue(page.body().contains("<title>Syncr</title>"));
             assertTrue(page.headers()
                     .firstValue("Content-Security-Policy")
                     .orElse("")

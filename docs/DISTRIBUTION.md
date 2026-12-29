@@ -89,7 +89,9 @@ Homebrew applies its normal quarantine checks. Check the release notes for
 Apple notarization before opening the app. A successful download does not
 guarantee that macOS will launch an unnotarized build.
 
-For a cask upgrade, choose **Stop syncr**, quit the icon and run `brew upgrade --cask syncr-app`.
+For a cask upgrade, choose **Stop Syncr**, quit the icon and run `brew upgrade --cask syncr-app`.
+Versions up to 0.4.1 are called `SyncrMenuBar.app`. Homebrew removes that app and installs `Syncr.app`.
+Open it once: it [takes over the login choice and the command link](#from-syncrmenubarapp-to-syncrapp).
 For removal, first turn off login and remove the app's own command link from its menu.
 Stop syncing, quit the icon and run `brew uninstall --cask syncr-app`. User files stay in place.
 
@@ -103,11 +105,11 @@ and open `SyncrTray.exe`. It starts the daemon. Windows 10 or 11, x86-64.
 - **Start when I sign in** registers a task for the current user, under the name the
   portable package uses, so that only one of the two starts.
 - **Use the syncr command in a terminal** adds the folder to the user's PATH, or removes it.
-- **Quit the icon** leaves the daemon running. **Stop syncr** stops it.
+- **Quit the icon** leaves the daemon running. **Stop Syncr** stops it.
 
 To update, follow the ZIP procedure below. To remove the app,
 first choose **Start when I sign in → No** and turn the terminal command off.
-Choose **Stop syncr**, then **Quit the icon**, and delete the app folder.
+Choose **Stop Syncr**, then **Quit the icon**, and delete the app folder.
 User files stay in place. The default build is unsigned and SmartScreen may warn on first use.
 
 Build it on Windows with the C++ build tools of Visual Studio 2022 and `GRAALVM_HOME` set to
@@ -126,7 +128,7 @@ From the checkout run:
 
 ```sh
 ./gradlew :syncr-cli:appReleaseArchive
-open macos/SyncrMenuBar/build/SyncrMenuBar.app
+open macos/SyncrMenuBar/build/Syncr.app
 ```
 
 This runs a local build. For an installation independent of the checkout, move the app
@@ -134,7 +136,7 @@ into `~/Applications` before first launch. If a command already points into the 
 remove that link from the old app's **Command line tool** menu before switching copies.
 See [native code signatures](#native-code-signatures) for Developer ID builds.
 
-For a first install, verify the archive, extract it and move the entire `SyncrMenuBar.app`
+For a first install, verify the archive, extract it and move the entire `Syncr.app`
 or `Syncr` folder into its final location before opening it. Keep the profile, managed
 folders and repository outside this location. Homebrew users should use the cask commands above.
 
@@ -159,6 +161,20 @@ data preservation after removal. Without `--previous` it tests reinstalling the 
 The **distributions** workflow's `desktopCheck=native` option builds a separate 0.0.0 test
 package from the same sources on each OS. It exercises switching binaries and never publishes
 the test package. Compatibility with a historical release requires its actual archive.
+
+### From SyncrMenuBar.app to Syncr.app
+
+Versions up to 0.4.1 are called `SyncrMenuBar.app`. Copying `Syncr.app` from a disk image or a
+ZIP leaves the old app beside it, and running both shows two icons for the same daemon:
+
+1. Choose **Stop syncr** and **Quit menu bar icon** in the old app.
+2. Copy `Syncr.app` into the same folder and move `SyncrMenuBar.app` out of it.
+3. Open `Syncr.app`. It points the **Start at login** choice and the `~/.local/bin/syncr` link of the
+   old app at itself. It does this only when the old app was in the same folder and is no longer there.
+
+Folders, settings and the bundle identifier do not change. macOS can ask again to allow notifications.
+To go back to the old app, turn off login and remove the command link from the menu of `Syncr.app`, quit
+it, move the old app back and set both again from its menu.
 
 ## Development launchers
 
@@ -344,7 +360,7 @@ will be accepted by Gatekeeper or SmartScreen.
   [notarytool keychain profile](../macos/SyncrMenuBar/README.md#packaging-and-setup)
   and use `-Psyncr.macSigning=notarize`. The build requires Apple acceptance, a validated stapled ticket
   and a successful Gatekeeper assessment. Check the extracted bundle with
-  `codesign --verify --deep --strict SyncrMenuBar.app` and `xcrun stapler validate SyncrMenuBar.app`.
+  `codesign --verify --deep --strict Syncr.app` and `xcrun stapler validate Syncr.app`.
 - On Windows install the SDK Signing Tools. Set `SYNCR_WINDOWS_CERT_THUMBPRINT` to the
   40 hexadecimal digits of the code signing certificate in the current user's Personal
   store and `SYNCR_WINDOWS_TIMESTAMP_URL` to your provider's RFC 3161 endpoint. Run

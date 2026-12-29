@@ -16,7 +16,7 @@ async function setup(main) {
   const next = () => button(main, 'Continue').click();
   const field = key => main.locator('[name="f.' + key + '"]');
   step = 'welcome';
-  await page.getByRole('heading', { name: 'Welcome to syncr' }).waitFor();
+  await page.getByRole('heading', { name: 'Welcome to Syncr' }).waitFor();
   await main.getByRole('button', { name: invite ? /^Join a folder/ : /^Sync a new folder/ }).click();
   if (invite) {
     step = 'import invite';

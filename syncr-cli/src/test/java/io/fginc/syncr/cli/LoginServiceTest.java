@@ -34,11 +34,11 @@ class LoginServiceTest {
     @Test
     void menuLaunchStartsOnlyTheAppWithTheExactConfig() throws Exception {
         var config = Path.of("/tmp/space & custom");
-        String xml = LoginService.renderDesktop(
-                Path.of("/Applications/SyncrMenuBar.app/Contents/MacOS/SyncrMenuBar"), config);
+        String xml = LoginService.renderDesktop(Path.of("/Applications/Syncr.app/Contents/MacOS/SyncrMenuBar"), config);
         var doc = offlineParser().newDocumentBuilder().parse(new InputSource(new java.io.StringReader(xml)));
         assertTrue(doc.getDocumentElement().getTextContent().contains(config.toString()));
         assertTrue(xml.contains("SYNCR_CONFIG"));
+        assertTrue(xml.contains("<key>AssociatedBundleIdentifiers</key><string>io.fginc.syncr.menubar</string>"));
         assertFalse(xml.contains("<string>daemon</string>"));
         assertFalse(xml.contains("KeepAlive"));
     }

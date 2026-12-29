@@ -35,6 +35,7 @@ class NativeSigningTest(unittest.TestCase):
             source.mkdir(parents=True)
             for name in ("build-app.sh", "notarize.sh", "Info.plist"):
                 shutil.copy2(REPO / "macos/SyncrMenuBar" / name, source)
+            shutil.copytree(REPO / "macos/SyncrMenuBar/Resources", source / "Resources")
 
             def script(name, commands):
                 path = root / name
@@ -53,7 +54,7 @@ class NativeSigningTest(unittest.TestCase):
 case "$1 $2" in
     "notarytool submit") printf '{"id":"test","status":"%s"}' "$APPLE_RESULT" ;;
     "stapler staple") touch "$3/ticket" ;;
-    "stapler validate") test -f "$3/ticket" && test "$3" = "$PWD/check/SyncrMenuBar.app" && test "$FAIL" != ticket ;;
+    "stapler validate") test -f "$3/ticket" && test "$3" = "$PWD/check/Syncr.app" && test "$FAIL" != ticket ;;
     *) exit 1 ;;
 esac""")
             script("spctl", 'test -f "$4/ticket" && test "$FAIL" != gatekeeper')
@@ -69,7 +70,7 @@ esac""")
                     )
                     self.assertEqual(step == "success", result.returncode == 0, result.stderr)
                     self.assertEqual(step == "success", archive.exists())
-                    self.assertEqual(step == "success", (source / "build/SyncrMenuBar.app").exists())
+                    self.assertEqual(step == "success", (source / "build/Syncr.app").exists())
 
     @unittest.skipUnless(os.name == "nt", "Windows build")
     def test_windows_rejects_bad_signing_configuration_before_replacing_the_app(self):

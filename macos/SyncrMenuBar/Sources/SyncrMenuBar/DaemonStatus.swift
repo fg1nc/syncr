@@ -107,23 +107,24 @@ enum RootState {
 enum OverallState {
     case stopped, error, conflict, syncing, paused, watching, opening, empty, pending, idle
 
-    var symbol: String {
+    /// The drawing of this state: icons/menu/<glyph>.svg, bundled as menu-<glyph>.png.
+    var glyph: String {
         switch self {
-        case .stopped: return "bolt.horizontal.circle"
-        case .error: return "exclamationmark.triangle"
-        case .conflict: return "exclamationmark.circle"
-        case .syncing: return "arrow.triangle.2.circlepath"
-        case .paused: return "pause.circle"
-        case .watching: return "checkmark.circle"
-        case .opening, .pending: return "clock"
-        case .empty: return "folder"
-        case .idle: return "eye.slash"
+        case .stopped: return "stopped"
+        case .error: return "error"
+        case .conflict: return "conflict"
+        case .syncing: return "syncing"
+        case .paused: return "paused"
+        case .watching: return "watching"
+        case .opening, .pending: return "pending"
+        case .empty: return "empty"
+        case .idle: return "idle"
         }
     }
 
     var summary: String {
         switch self {
-        case .stopped: return "syncr is not running"
+        case .stopped: return "Syncr is not running"
         case .error: return "A folder needs attention"
         case .conflict: return "Conflicts to settle"
         case .syncing: return "Syncing…"

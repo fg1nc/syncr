@@ -87,7 +87,7 @@ No personal profile, repository, password or token is needed.
 
    ```sh
    python3 -u tools/mac_windows_smoke.py mac \
-     macos/SyncrMenuBar/build/SyncrMenuBar.app/Contents/MacOS/syncr STORE_IP:45893
+     macos/SyncrMenuBar/build/Syncr.app/Contents/MacOS/syncr STORE_IP:45893
    ```
 
 3. When the Mac reports publication, dispatch `distributions.yml` with

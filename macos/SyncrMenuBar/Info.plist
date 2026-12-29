@@ -3,13 +3,17 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>syncr</string>
+    <string>Syncr</string>
     <key>CFBundleDisplayName</key>
-    <string>syncr</string>
+    <string>Syncr</string>
     <key>CFBundleIdentifier</key>
     <string>io.fginc.syncr.menubar</string>
+    <!-- Not `Syncr`: that is the same file as the `syncr` command beside it on a
+         case-insensitive volume. The bundle name is what people see. -->
     <key>CFBundleExecutable</key>
     <string>SyncrMenuBar</string>
+    <key>CFBundleIconFile</key>
+    <string>Syncr</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

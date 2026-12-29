@@ -16,9 +16,7 @@ struct SyncrMenuBarApp: App {
         MenuBarExtra {
             MenuContent(model: model)
         } label: {
-            // A template symbol, so macOS tints it for the menu bar in light
-            // and dark appearance rather than us shipping two icons.
-            Image(systemName: model.overall.symbol)
+            Image(nsImage: model.overall.icon)
                 .accessibilityLabel(model.overall.summary)
         }
         .menuBarExtraStyle(.menu)

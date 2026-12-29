@@ -1,6 +1,11 @@
 #include <winver.h>
 
 1 ICON "SyncrTray.ico"
+2 ICON "tray-watching.ico"
+3 ICON "tray-syncing.ico"
+4 ICON "tray-attention.ico"
+5 ICON "tray-paused.ico"
+6 ICON "tray-stopped.ico"
 1 24 "SyncrTray.manifest"
 
 1 VERSIONINFO

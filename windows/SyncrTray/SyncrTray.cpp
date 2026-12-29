@@ -18,7 +18,6 @@
 #include <winsock2.h>
 #include <afunix.h>
 #include <windows.h>
-#include <objidl.h>
 #include <shellapi.h>
 #include <windowsx.h>
 #include <algorithm>
@@ -35,8 +34,6 @@
 #include <vector>
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Foundation.Collections.h>
-namespace Gdiplus { using std::max; using std::min; }
-#include <gdiplus.h>
 
 namespace fs = std::filesystem;
 using winrt::Windows::Data::Json::JsonObject;
@@ -243,7 +240,7 @@ State read() {
         next.opening = number(all, L"opening") > 0;
     } catch (winrt::hresult_error const&) {
         next.folders.clear();
-        next.summary = L"syncr gave an unexpected answer";
+        next.summary = L"Syncr gave an unexpected answer";
         next.tone = Tone::Bad;
         return next;
     }
@@ -345,7 +342,7 @@ template <class F> void later(F work) {
 void ask(std::string verb, std::wstring root = L"") {
     later([=] {
         auto reply = call(root.empty() ? verb : verb + " " + utf8(root), 0);
-        if (!reply) { post(WM_FAILED, L"syncr did not answer."); return; }
+        if (!reply) { post(WM_FAILED, L"Syncr did not answer."); return; }
         if (reply->front().rfind("ERROR", 0) == 0) { post(WM_FAILED, wide(reply->front().substr(std::min<size_t>(6, reply->front().size())))); return; }
         if (verb == "sync-json") {
             try {
@@ -369,7 +366,7 @@ bool startDaemon() {
     awaitClosed();
     if (!fs::exists(cli)) { post(WM_FAILED, L"syncr.exe is missing. Keep it in the same folder as SyncrTray.exe."); return false; }
     auto [code, said] = run({L"daemon", L"start"});
-    if (code) post(WM_FAILED, said.empty() ? L"syncr could not start." : said);
+    if (code) post(WM_FAILED, said.empty() ? L"Syncr could not start." : said);
     return code == 0;
 }
 
@@ -377,7 +374,7 @@ void stopDaemon() {
     later([] {
         std::lock_guard<std::mutex> one(turn);
         auto reply = call("stop", 0);
-        if (!reply || reply->front().rfind("OK", 0) != 0) { post(WM_FAILED, L"syncr did not answer."); return; }
+        if (!reply || reply->front().rfind("OK", 0) != 0) { post(WM_FAILED, L"Syncr did not answer."); return; }
         stopping = true;
         awaitClosed();
         stopping = false;
@@ -391,7 +388,7 @@ void openPage(std::wstring page = L"") {
         std::vector<std::wstring> args{L"ui", L"--open"};
         if (!page.empty()) args.insert(args.end(), {L"--page", page});
         auto [code, said] = run(args);
-        if (code) post(WM_FAILED, said.empty() ? L"Could not open the syncr page." : said);
+        if (code) post(WM_FAILED, said.empty() ? L"Could not open the Syncr page." : said);
     });
 }
 
@@ -463,26 +460,12 @@ void togglePath() {
 
 // --- the icon and its menu ----------------------------------------------------------------------------------
 
-/** The same mark as SyncrTray.ico, in the colour of the state. */
-HICON draw(Tone tone) {
+/** The drawing of the state, from icons/tray. The numbers are those of SyncrTray.rc. */
+HICON draw(const State& now) {
+    int drawing = now.tone == Tone::Good ? 2 : now.tone == Tone::Busy ? 3 : now.tone == Tone::Bad ? 4
+        : now.running && !now.folders.empty() ? 5 : 6;
     int side = GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForWindow(window));
-    Gdiplus::Bitmap bitmap(side, side, PixelFormat32bppARGB);
-    Gdiplus::Graphics g(&bitmap);
-    g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-    g.ScaleTransform(side / 32.0f, side / 32.0f);
-    Gdiplus::Color colour = tone == Tone::Good ? Gdiplus::Color(0x16, 0x95, 0x6B) : tone == Tone::Busy ? Gdiplus::Color(0x36, 0x74, 0xDF)
-        : tone == Tone::Bad ? Gdiplus::Color(0xD9, 0x77, 0x06) : Gdiplus::Color(0x80, 0x80, 0x80);
-    Gdiplus::SolidBrush disc(colour), white(Gdiplus::Color(255, 255, 255));
-    g.FillEllipse(&disc, 0.0f, 0.0f, 31.5f, 31.5f);
-    Gdiplus::Pen pen(Gdiplus::Color(255, 255, 255), 3.2f);
-    g.DrawArc(&pen, 7.0f, 7.0f, 18.0f, 18.0f, 200.0f, 130.0f);
-    g.DrawArc(&pen, 7.0f, 7.0f, 18.0f, 18.0f, 20.0f, 130.0f);
-    Gdiplus::PointF one[] = {{27.5f, 7.0f}, {26.5f, 16.0f}, {19.0f, 11.5f}}, two[] = {{4.5f, 25.0f}, {5.5f, 16.0f}, {13.0f, 20.5f}};
-    g.FillPolygon(&white, one, 3);
-    g.FillPolygon(&white, two, 3);
-    HICON icon = nullptr;
-    bitmap.GetHICON(&icon);
-    return icon;
+    return static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(drawing), IMAGE_ICON, side, side, LR_DEFAULTCOLOR));
 }
 
 NOTIFYICONDATAW icon() {
@@ -495,7 +478,7 @@ NOTIFYICONDATAW icon() {
 
 void show(DWORD message) {
     static HICON current = nullptr;
-    HICON next = draw(state.tone);
+    HICON next = draw(state);
     std::wstring words = L"Syncr · " + state.summary;
     auto data = icon();
     data.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE | NIF_SHOWTIP;
@@ -556,7 +539,7 @@ void showMenu(POINT at) {
     AppendMenuW(menu, MF_POPUP | MF_STRING | (loginMode.empty() ? MF_GRAYED : 0), reinterpret_cast<UINT_PTR>(login), L"Start when I sign in");
     add(menu, PATH_ENTRY, L"Use the syncr command in a terminal", onPath() ? MF_CHECKED : 0);
     separator(menu);
-    if (now.running) add(menu, STOP, L"Stop syncr"); else add(menu, START, L"Start syncr", working ? MF_GRAYED : 0);
+    if (now.running) add(menu, STOP, L"Stop Syncr"); else add(menu, START, L"Start Syncr", working ? MF_GRAYED : 0);
     add(menu, QUIT, L"Quit the icon");
     // Without the foreground, a menu of the notification area does not close when clicking elsewhere.
     SetForegroundWindow(window);
@@ -682,9 +665,6 @@ int icons(HINSTANCE instance, bool atLogin) {
         return 0;
     }
     welcome = !atLogin;
-    ULONG_PTR graphics = 0;
-    Gdiplus::GdiplusStartupInput input;
-    Gdiplus::GdiplusStartup(&graphics, &input, nullptr);
     WNDCLASSW type{};
     type.lpfnWndProc = handle;
     type.hInstance = instance;

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <title>Up to date</title>
+  <defs>
+    <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d3ff8f"/><stop offset="1" stop-color="#a8ea55"/></linearGradient>
+    <path id="folder" d="M2 8.8A.8 .8 0 0 1 2.8 8H5.69A.7 .7 0 0 1 6.21 8.23L7.59 9.77A.7 .7 0 0 0 8.11 10H13.2A.8 .8 0 0 1 14 10.8V11.6A2.4 2.4 0 0 1 11.6 14H4.4A2.4 2.4 0 0 1 2 11.6Z"/>
+  </defs>
+  <g>
+    <rect width="16" height="16" rx="3.5" fill="url(#fill)"/>
+    <use href="#folder" fill="#0d1a13"/>
+    <use href="#folder" fill="#23794a" transform="rotate(180 8 8)"/>
+  </g>
+</svg>

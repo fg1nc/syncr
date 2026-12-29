@@ -60,9 +60,9 @@ Record actual session changes and the downloaded release separately.
    `spctl --assess --type open --context context:primary-signature "$image"`.
    Install from the mounted image. Repeat in another clean profile with the
    Homebrew tap using `brew install --cask syncr-app`. For **both** run
-   `codesign --verify --deep --strict /Applications/SyncrMenuBar.app`,
-   `xcrun stapler validate /Applications/SyncrMenuBar.app` and
-   `spctl --assess --type execute --verbose=2 /Applications/SyncrMenuBar.app`.
+   `codesign --verify --deep --strict /Applications/Syncr.app`,
+   `xcrun stapler validate /Applications/Syncr.app` and
+   `spctl --assess --type execute --verbose=2 /Applications/Syncr.app`.
    Confirm the expected publisher and open normally in Finder.
 2. On Windows check both extracted programs with
    `signtool verify /pa /all /tw Syncr\syncr.exe Syncr\SyncrTray.exe`.

@@ -38,7 +38,7 @@ struct MenuContent: View {
                 }
             }
         } else if SyncrBinary.url != nil {
-            Button(model.isDaemonBusy ? "Starting…" : "Start syncr") { model.startDaemon() }
+            Button(model.isDaemonBusy ? "Starting…" : "Start Syncr") { model.startDaemon() }
                 .disabled(model.isDaemonBusy)
         } else {
             Text("No syncr binary in this app")
@@ -46,7 +46,7 @@ struct MenuContent: View {
 
         Divider()
 
-        Button("Open syncr UI") { openWeb() }
+        Button("Open Syncr") { openWeb() }
             .disabled(model.status?.ui == nil)
         Button("Refresh") { model.refreshNow(); model.startup() }
         Menu("Start at login") {
@@ -78,7 +78,7 @@ struct MenuContent: View {
             }
         }
         if model.status != nil {
-            Button(model.isDaemonBusy ? "Stopping…" : "Stop syncr") { model.stopDaemon() }
+            Button(model.isDaemonBusy ? "Stopping…" : "Stop Syncr") { model.stopDaemon() }
                 .disabled(model.busyRoot != nil || SyncrBinary.url == nil)
         }
 

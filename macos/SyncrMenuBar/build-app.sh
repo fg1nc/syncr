@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build SyncrMenuBar.app, with the native syncr inside it.
+# Build Syncr.app, with the native syncr inside it.
 #
 # SwiftPM produces a bare executable; a menu bar app needs a bundle so macOS
 # reads LSUIElement and keeps it out of the Dock. Assembling that by hand is
@@ -54,7 +54,7 @@ if (( archive && !bundle_cli )); then
     echo "error: --archive requires the bundled CLI" >&2
     exit 2
 fi
-target="$here/build/SyncrMenuBar.app"
+target="$here/build/Syncr.app"
 
 echo "building the app ($configuration)…"
 swift build --package-path "$here" -c "$configuration"
@@ -84,10 +84,11 @@ fi
 mkdir -p "$here/build"
 staging="$(mktemp -d "$here/build/.stage.XXXXXXXX")"
 trap 'rm -rf "$staging"' EXIT
-app="$staging/SyncrMenuBar.app"
+app="$staging/Syncr.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/SyncrMenuBar"
 cp "$here/Info.plist" "$app/Contents/Info.plist"
+cp "$here/Resources/"* "$app/Contents/Resources/"
 cp "$repo/LICENSE" "$app/Contents/Resources/LICENSE.txt"
 cp "$repo/NOTICE" "$app/Contents/Resources/NOTICE.txt"
 version="${SYNCR_APP_VERSION:-$(python3 "$repo/tools/version.py")}"
@@ -150,7 +151,7 @@ if (( archive )); then
     if (( notarize )); then
         # The cask installs the extracted ZIP. Check it before replacing the local app.
         ditto -x -k "$name" "$staging/check"
-        installed="$staging/check/SyncrMenuBar.app"
+        installed="$staging/check/Syncr.app"
         codesign --verify --deep --strict "$installed"
         xcrun stapler validate "$installed"
         spctl --assess --type execute "$installed"
@@ -163,7 +164,7 @@ if [ -e "$target" ]; then
     swift - "$app" "$target" <<'SWIFT'
 import Darwin
 if renamex_np(CommandLine.arguments[1], CommandLine.arguments[2], UInt32(RENAME_SWAP)) != 0 {
-    perror("replacing SyncrMenuBar.app")
+    perror("replacing Syncr.app")
     exit(1)
 }
 SWIFT

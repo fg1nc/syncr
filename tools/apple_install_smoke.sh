@@ -2,7 +2,7 @@
 # Hosted, single-use Mac only. Never replace an installed copy.
 set -euo pipefail
 [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && "$(uname -s)" == Darwin ]]
-app=/Applications/SyncrMenuBar.app
+app=/Applications/Syncr.app
 [[ ! -e "$app" && ! -L "$app" ]]
 version=$(python3 tools/version.py)
 zip="$PWD/candidate/syncr-$version-macos-aarch64-app.zip"
@@ -15,7 +15,7 @@ case "$1" in
         mount="$RUNNER_TEMP/syncr-dmg"
         hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mount" "$image"
         trap 'hdiutil detach -quiet "$mount"' EXIT
-        ditto "$mount/SyncrMenuBar.app" "$app"
+        ditto "$mount/Syncr.app" "$app"
         ;;
     cask)
         # Keep the app stanza and requirements. Substitute only transport and
@@ -27,10 +27,13 @@ case "$1" in
         python3 - "$zip" "$version" "$cask" <<'PY'
 import hashlib
 from pathlib import Path
+import re
 import sys
 archive, version, target = sys.argv[1:]
 template = Path("Casks/syncr-app.rb").read_text()
-tail = template[template.index('  name "syncr"'):]
+tail = template[template.index('  name "Syncr"'):]
+# The checked-in cask describes the published archive. The candidate holds the current bundle.
+tail = re.sub(r'app "[^"]+"', 'app "Syncr.app"', tail)
 digest = hashlib.sha256(Path(archive).read_bytes()).hexdigest()
 Path(target).write_text(f'''cask "syncr-app" do
   version "{version}"

@@ -26,6 +26,9 @@ final class LoginService {
 
     static final String LABEL = "io.fginc.syncr";
 
+    /** The app's bundle identifier. System Settings uses it to list the login item under the app's name and icon. */
+    static final String APP_ID = "io.fginc.syncr.menubar";
+
     private LoginService() {}
 
     /** macOS only for now; elsewhere the distribution's script is still the way. */
@@ -143,14 +146,15 @@ final class LoginService {
               <key>Label</key><string>%s</string>
               <key>ProgramArguments</key><array><string>%s</string></array>
               <key>EnvironmentVariables</key><dict><key>SYNCR_CONFIG</key><string>%s</string></dict>
+              <key>AssociatedBundleIdentifiers</key><string>%s</string>
               <key>RunAtLoad</key><true/>
             </dict></plist>
-            """.formatted(LABEL, xml(app.toString()), xml(config.toString()));
+            """.formatted(LABEL, xml(app.toString()), xml(config.toString()), APP_ID);
     }
 
     static io.fginc.syncr.ui.WebUi.Login configure(Path executable, Path config, String requested) throws IOException {
         Path app = executable.resolveSibling("SyncrMenuBar");
-        if (!Files.isExecutable(app)) app = Path.of("/Applications/SyncrMenuBar.app/Contents/MacOS/SyncrMenuBar");
+        if (!Files.isExecutable(app)) app = Path.of("/Applications/Syncr.app/Contents/MacOS/SyncrMenuBar");
         boolean desktop = Files.isExecutable(app);
         Path file = plist();
         if (requested != null) {
@@ -160,7 +164,7 @@ final class LoginService {
                 // Removing its definition alone affects the next login.
                 Files.deleteIfExists(file);
             } else {
-                if ("desktop".equals(requested) && !desktop) throw new IOException("Install SyncrMenuBar.app first");
+                if ("desktop".equals(requested) && !desktop) throw new IOException("Install Syncr.app first");
                 Files.createDirectories(file.getParent());
                 Files.createDirectories(config);
                 Path temp = Files.createTempFile(file.getParent(), ".syncr-", ".tmp");

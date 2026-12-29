@@ -1,6 +1,6 @@
-# syncr in the menu bar (macOS)
+# Syncr for macOS
 
-syncr in the menu bar: open it and your folders sync, the icon says what each
+Syncr in the menu bar: open it and your folders sync, the icon says what each
 one is doing, and the menu drives the common actions without opening a browser.
 The app carries syncr itself, so it is the whole installation.
 
@@ -11,9 +11,9 @@ brew install --cask syncr-app          # from the fg1nc/syncr tap
 Or build it:
 
 ```sh
-./build-app.sh                 # writes build/SyncrMenuBar.app, syncr inside it
+./build-app.sh                 # writes build/Syncr.app, syncr inside it
 ./build-app.sh release --archive   # also the release zip and its checksum
-open build/SyncrMenuBar.app
+open build/Syncr.app
 ```
 
 macOS 13 or newer. The app carries the GraalVM native `syncr`, so installing
@@ -24,6 +24,10 @@ provide; there is no Xcode project to keep in step. Building the bundled binary
 needs a GraalVM JDK with `native-image`. Without one, `./build-app.sh --no-cli`
 skips it and the app falls back to a syncr already on the machine — enough to
 develop against, and much faster.
+
+The bundle is `Syncr.app`. Its executable, the Swift package and this folder are called
+`SyncrMenuBar`: the bundle also holds the `syncr` command, and an executable called `Syncr`
+would be the same file on a case-insensitive volume.
 
 ## What happens when you open it
 
@@ -39,10 +43,10 @@ the repository's Gradle tasks is somebody's choice, and a menu bar icon
 replacing it silently would be a poor surprise; the menu says so instead and
 leaves it alone.
 
-**Stop syncr** stays stopped: nothing restarts it until you ask, or until the
+**Stop Syncr** stays stopped: nothing restarts it until you ask, or until the
 app is opened again.
 
-**Quit menu bar icon** removes only the icon. The daemon keeps syncing, including when you started it from the terminal. **Stop syncr** stops synchronization. Choose **Start at login** to select Off, Background only, or Background and icon. The local web interface has the same setting.
+**Quit menu bar icon** removes only the icon. The daemon keeps syncing, including when you started it from the terminal. **Stop Syncr** stops synchronization. Choose **Start at login** to select Off, Background only, or Background and icon. The local web interface has the same setting.
 
 ## What it is, and what it is not
 
@@ -63,28 +67,31 @@ automatically after a failure.
 | Reveal in Finder | opens the folder |
 | *name* — not opened | a registered folder the daemon could not open, with its reason |
 | Settle N conflicts… | opens the UI, which is where conflicts are resolved |
-| Open syncr UI | a fresh one-use link obtained through `syncr ui` |
-| Start syncr / Stop syncr | `daemon start` and `daemon stop`, with the bundled binary |
+| Open Syncr | a fresh one-use link obtained through `syncr ui` |
+| Start Syncr / Stop Syncr | `daemon start` and `daemon stop`, with the bundled binary |
 | Quit menu bar icon | exits while sync continues |
 | Start at login | selects the behavior at the next sign-in |
 | Command line tool | links or unlinks `~/.local/bin/syncr`, and says what it did |
 
-The icon is a template symbol, so macOS tints it for light and dark menu bars:
+The icon is two identical folders, one turned over. It is a template image, so macOS tints it for
+light and dark menu bars. A badge gives the state by its shape, and VoiceOver reads the state in words:
 
-| State | Symbol |
+| State | Badge |
 | --- | --- |
-| Watching folders | `checkmark.circle` |
-| Delivery pending or opening folders | `clock` |
-| No folders | `folder` |
-| Scan only | `eye.slash` |
-| Syncing | `arrow.triangle.2.circlepath` |
-| Paused | `pause.circle` |
-| Conflicts | `exclamationmark.circle` |
-| A folder needs attention | `exclamationmark.triangle` |
-| Daemon not running | `bolt.horizontal.circle` |
+| Watching folders | none |
+| Delivery pending or opening folders | clock |
+| No folders | plus |
+| Scan only | minus |
+| Syncing | three dots |
+| Paused | two bars |
+| Conflicts | exclamation mark in a disc |
+| A folder needs attention | exclamation mark in a triangle |
+| Daemon not running | pale and struck through |
 
 A folder that needs attention is never hidden behind folders that are fine:
 the icon reports the worst state, not an average.
+
+The drawings and the script that turns them into image files are in [icons](../../icons/README.md).
 
 ## How it finds the daemon
 
@@ -109,9 +116,9 @@ say — launch the app with that environment. `HOME` is honoured too, which is
 how the command-line install can be exercised without touching the real one:
 
 ```sh
-open -n --env XDG_CONFIG_HOME=/tmp/example/config build/SyncrMenuBar.app
+open -n --env XDG_CONFIG_HOME=/tmp/example/config build/Syncr.app
 open -n --env HOME=/tmp/example --env XDG_CONFIG_HOME=/tmp/example/.config \
-     build/SyncrMenuBar.app
+     build/Syncr.app
 ```
 
 ## The command line tool
@@ -124,6 +131,10 @@ dangles, and **Remove it** clears it.
 
 The link is only ever made or removed when it is this app's own. Anything else
 at that path is reported and left alone.
+
+If the app was installed as `SyncrMenuBar.app` in the same folder and that copy is gone, opening
+`Syncr.app` points this link and the **Start at login** choice at itself. See
+[changing to Syncr.app](../../docs/DISTRIBUTION.md#from-syncrmenubarapp-to-syncrapp).
 
 ## Why it polls
 

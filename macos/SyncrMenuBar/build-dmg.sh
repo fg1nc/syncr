@@ -8,7 +8,7 @@ stage="$(mktemp -d "$here/build/.dmg.XXXXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 cd "$stage"
 ditto -x -k "$here/build/syncr-$version-macos-aarch64-app.zip" contents
-app="$stage/contents/SyncrMenuBar.app"
+app="$stage/contents/Syncr.app"
 codesign --verify --deep --strict "$app"
 ln -s /Applications contents/Applications
 hdiutil create -quiet -volname Syncr -srcfolder contents -fs HFS+ -format UDZO "$name"

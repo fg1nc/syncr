@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import zipfile
 
 from distribution_smoke import WINDOWS, tree_hashes
 
@@ -19,7 +20,10 @@ def unpack(archive: Path, destination: Path) -> Path:
         import windows_app_smoke
         return windows_app_smoke.extract(archive, destination)
     import app_smoke
-    app = app_smoke.extract(archive, destination)
+    # Releases up to 0.4.1 hold SyncrMenuBar.app. --previous accepts them.
+    with zipfile.ZipFile(archive) as contents:
+        former = any(name.startswith("SyncrMenuBar.app/") for name in contents.namelist())
+    app = app_smoke.extract(archive, destination, "SyncrMenuBar.app" if former else app_smoke.BUNDLE)
     app_smoke.check_signature(app)
     return app
 

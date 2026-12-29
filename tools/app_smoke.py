@@ -22,15 +22,15 @@ from pathlib import Path
 
 import native_notices
 
-BUNDLE = "SyncrMenuBar.app"
+BUNDLE = "Syncr.app"
 
 
-def extract(archive: Path, destination: Path) -> Path:
-    with zipfile.ZipFile(archive) as bundle:
-        names = bundle.namelist()
-    stray = sorted({name.split("/")[0] for name in names} - {BUNDLE})
+def extract(archive: Path, destination: Path, bundle: str = BUNDLE) -> Path:
+    with zipfile.ZipFile(archive) as contents:
+        names = contents.namelist()
+    stray = sorted({name.split("/")[0] for name in names} - {bundle})
     if stray:
-        raise ValueError(f"archive must hold only {BUNDLE}, also found {stray}")
+        raise ValueError(f"archive must hold only {bundle}, also found {stray}")
     # ditto, not zipfile.extractall: the latter drops the permission bits and
     # the symlinks, so the extracted app would not run and the signature check
     # below would fail for a reason that has nothing to do with the build.
@@ -40,9 +40,9 @@ def extract(archive: Path, destination: Path) -> Path:
         check=True,
         capture_output=True,
     )
-    app = destination / BUNDLE
+    app = destination / bundle
     if not app.is_dir():
-        raise ValueError(f"{archive} did not extract to {BUNDLE}")
+        raise ValueError(f"{archive} did not extract to {bundle}")
     return app
 
 
@@ -59,7 +59,15 @@ def check_bundle(app: Path) -> dict[str, object]:
     launcher = app / "Contents" / "MacOS" / plist["CFBundleExecutable"]
     if not launcher.is_file():
         raise ValueError(f"bundle has no {launcher.name} executable")
-    native_notices.check(app / "Contents" / "Resources", "LICENSE.txt", "NOTICE.txt")
+    resources = app / "Contents" / "Resources"
+    icon = resources / (plist.get("CFBundleIconFile", "") + ".icns")
+    if not icon.is_file():
+        raise ValueError("bundle has no application icon")
+    for drawing in (Path(__file__).resolve().parent.parent / "icons/menu").glob("*.svg"):
+        for scale in ("", "@2x"):
+            if not (resources / f"menu-{drawing.stem}{scale}.png").is_file():
+                raise ValueError(f"bundle has no menu-{drawing.stem}{scale}.png")
+    native_notices.check(resources, "LICENSE.txt", "NOTICE.txt")
     return plist
 
 

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 18">
+  <title>A folder needs attention</title>
+  <defs>
+    <path id="folder" d="M1 9.2A1.2 1.2 0 0 1 2.2 8H5.17A1.2 1.2 0 0 1 6.06 8.4L8.94 11.6A1.2 1.2 0 0 0 9.83 12H14.8A1.2 1.2 0 0 1 16 13.2V14A3 3 0 0 1 13 17H4A3 3 0 0 1 1 14Z"/>
+    <mask id="room" maskUnits="userSpaceOnUse" x="0" y="0" width="21" height="18"><path d="M0 0H21V18H0Z" fill="#fff"/><path d="M15.5 8L21 18H10Z" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></mask>
+  </defs>
+  <g mask="url(#room)">
+    <use href="#folder"/>
+    <use href="#folder" transform="rotate(180 8.5 9)"/>
+  </g>
+  <path fill-rule="evenodd" d="M14.6 9.3a1 1 0 0 1 1.8 0L20.3 16.6a1 1 0 0 1 -.9 1.4H11.6a1 1 0 0 1 -.9 -1.4ZM15 11.5h1v2.5h-1zM15 15h1v1h-1z"/>
+</svg>
