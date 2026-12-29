@@ -37,7 +37,25 @@ public final class Argon2 {
 
     private Argon2() {}
 
-    /** Derives a 32-byte key-encryption key from a passphrase. The passphrase array is wiped. */
+    /**
+     * This process does not have the memory the derivation needs right now. Nothing is wrong with
+     * the passphrase or the repository, so the same call can succeed once memory is released.
+     */
+    public static final class NotEnoughMemory extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        public NotEnoughMemory(int memoryKib, OutOfMemoryError cause) {
+            super(
+                    "not enough memory to check the passphrase, which takes " + (memoryKib + 1023) / 1024 + " MiB",
+                    cause);
+        }
+    }
+
+    /**
+     * Derives a 32-byte key-encryption key from a passphrase. The passphrase array is wiped.
+     *
+     * @throws NotEnoughMemory when the heap has no room for {@link Params#memoryKib()}
+     */
     public static SecretBytes deriveKek(char[] passphrase, byte[] salt, Params params) {
         java.nio.ByteBuffer encoded = StandardCharsets.UTF_8.encode(java.nio.CharBuffer.wrap(passphrase));
         byte[] password = new byte[encoded.remaining()];
@@ -71,7 +89,11 @@ public final class Argon2 {
         Argon2BytesGenerator generator = new Argon2BytesGenerator();
         generator.init(builder.build());
         byte[] out = new byte[OUTPUT_LENGTH];
-        generator.generateBytes(password, out);
+        try {
+            generator.generateBytes(password, out);
+        } catch (OutOfMemoryError e) {
+            throw new NotEnoughMemory(params.memoryKib(), e);
+        }
         return out;
     }
 }

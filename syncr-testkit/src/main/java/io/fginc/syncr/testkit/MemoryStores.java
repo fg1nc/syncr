@@ -103,4 +103,9 @@ public final class MemoryStores {
     public static void forget(String name) {
         STORES.keySet().removeIf(key -> key.equals(name) || key.startsWith(name + "/"));
     }
+
+    /** Releases every store. A store otherwise keeps its objects for as long as the JVM runs. */
+    public static void forgetAll() {
+        STORES.clear();
+    }
 }

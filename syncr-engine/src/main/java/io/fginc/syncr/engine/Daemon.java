@@ -1,5 +1,6 @@
 package io.fginc.syncr.engine;
 
+import io.fginc.syncr.crypto.Argon2;
 import io.fginc.syncr.storage.spi.Credentials;
 import io.fginc.syncr.storage.spi.FailureKind;
 import io.fginc.syncr.storage.spi.Providers;
@@ -762,12 +763,18 @@ public final class Daemon implements AutoCloseable {
             } finally {
                 gate.unlock();
             }
-        } catch (IOException | RuntimeException e) {
-            String reason = e.getMessage() == null ? e.toString() : e.getMessage();
-            if (entry.passphraseFile().isPresent()
-                    && e instanceof StorageException storage
-                    && storage.kind() == FailureKind.RETRYABLE_TRANSPORT) {
-                retryLater(registration, reason, attempt);
+        } catch (IOException | RuntimeException | Error e) {
+            // Errors included: one that escaped would end the thread that opens the other folders,
+            // and leave this one neither hosted nor reported as unopened.
+            boolean unreachable =
+                    e instanceof StorageException storage && storage.kind() == FailureKind.RETRYABLE_TRANSPORT;
+            boolean memory = e instanceof Argon2.NotEnoughMemory || e instanceof OutOfMemoryError;
+            String reason = e instanceof OutOfMemoryError
+                    ? "not enough memory to open the folder"
+                    : e.getMessage() == null || e instanceof Error ? e.toString() : e.getMessage();
+            if (entry.passphraseFile().isPresent() && (unreachable || memory)) {
+                retryLater(
+                        registration, unreachable ? EventLog.Type.UNREACHABLE : EventLog.Type.PROBLEM, reason, attempt);
             } else {
                 notOpened(registration, reason);
             }
@@ -793,12 +800,12 @@ public final class Daemon implements AutoCloseable {
         }
     }
 
-    private synchronized void retryLater(Registration registration, String reason, int attempt) {
+    private synchronized void retryLater(Registration registration, EventLog.Type type, String reason, int attempt) {
         if (!current(registration)) return;
         long seconds = Math.min(300L, 5L << Math.min(attempt, 6));
         Unopened failed = new Unopened(registration.entry.root(), reason + " Retrying in " + seconds + " s.");
         unopened.add(failed);
-        if (attempt == 0) log.add(EventLog.Type.UNREACHABLE, registration.key, "", reason);
+        if (attempt == 0) log.add(type, registration.key, "", reason);
         try {
             reopen.schedule(() -> retry(registration, failed, attempt + 1), seconds, TimeUnit.SECONDS);
         } catch (java.util.concurrent.RejectedExecutionException stopped) {
@@ -818,7 +825,7 @@ public final class Daemon implements AutoCloseable {
             unopened.removeIf(u -> u == failed);
             RootSession session = sessions.get(registration.key);
             if (session == null || !current(registration)) return;
-            listener.note(session.workspace(), "reopened after storage became reachable");
+            listener.note(session.workspace(), "opened after an earlier attempt failed");
             log.add(EventLog.Type.REACHABLE, registration.key, "", "");
             if (session.peerRepository().isPresent()) {
                 try {

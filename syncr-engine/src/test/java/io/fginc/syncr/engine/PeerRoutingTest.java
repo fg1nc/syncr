@@ -85,12 +85,12 @@ class PeerRoutingTest {
                 Daemon.Client clientB = Daemon.connect(peer.configB).orElseThrow();
 
                 // Neither side can be reached at the address it holds, so a connection at all is
-                // the relay's doing.
+                // the relay's doing. Each side reports its own end, one a moment after the other.
                 await(
                         "a relayed link",
-                        () -> status(clientA).contains("[connected via relay]"),
+                        () -> status(clientA).contains("[connected via relay]")
+                                && status(clientB).contains("[connected via relay]"),
                         () -> "first device:\n" + status(clientA) + "\nsecond device:\n" + status(clientB));
-                assertTrue(status(clientB).contains("[connected via relay]"), status(clientB));
                 assertTrue(daemonA.peerRuntime().isPresent()
                         && daemonB.peerRuntime().isPresent());
 
@@ -358,13 +358,19 @@ class PeerRoutingTest {
         private void ready(Daemon... daemons) throws InterruptedException {
             for (Daemon daemon : daemons) {
                 assertTrue(daemon.awaitRootsOpen(Duration.ofSeconds(60)), "daemon opened its root");
+                // Finishing the start is not hosting the folder: a folder that did not open leaves
+                // the runtime with nothing to connect, and only the daemon knows why.
+                assertEquals(
+                        1,
+                        daemon.sessions().size(),
+                        () -> "the folder is not hosted; unopened: " + daemon.unopened() + ", events: "
+                                + daemon.events());
             }
         }
 
         private Daemon daemon(Path config) throws IOException, InterruptedException {
-            Daemon daemon =
-                    Daemon.start(config, Roots.load(config), Daemon.PassphraseSource.NONE, RootSession.Listener.NONE);
-            assertTrue(daemon.awaitRootsOpen(Duration.ofSeconds(60)), "daemon opened its root: " + config);
+            Daemon daemon = starting(config);
+            ready(daemon);
             return daemon;
         }
     }

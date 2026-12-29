@@ -64,7 +64,14 @@ def reports(directory):
 
 
 def successful(results):
-    return results["tests"] > 0 and not any(results[key] for key in ("failures", "errors", "skipped"))
+    """For runs that are evidence as a whole, where a skipped test proves nothing."""
+    return clean(results) and not results["skipped"]
+
+
+def clean(results):
+    """For the CLI suite around the matrix: it holds tests of one system only, skipped on the others.
+    A skip among the matrix cases is refused by matrix_coverage."""
+    return results["tests"] > 0 and not any(results[key] for key in ("failures", "errors"))
 
 
 def matrix_coverage(path):
@@ -93,7 +100,12 @@ def main():
     parser.add_argument("--live-config", action="append", default=[], type=Path,
                         help="Owner-only properties file; repeat for each disposable provider.")
     parser.add_argument("--require-live", action="store_true", help="Fail unless every family has live evidence in this run.")
+    parser.add_argument("--from-last-build", action="store_true",
+                        help="Judge the reports the last Gradle build left, without running the suites. "
+                             "For pull requests: never evidence for a release.")
     args = parser.parse_args()
+    if args.from_last_build and (args.require_live or args.live_config):
+        parser.error("live evidence needs a run of its own: drop --from-last-build")
     output = ROOT / "build/provider-release" / datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     output.mkdir(parents=True)
     gradle = str(ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew"))
@@ -101,10 +113,10 @@ def main():
     result = {"utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
               "source_dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip()),
-              "os": platform.system(), "architecture": platform.machine(), "fixture_exit": None, "live": []}
+              "os": platform.system(), "architecture": platform.machine(), "fixture_exit": None, "from_last_build": args.from_last_build, "live": []}
     # Never accept a cached successful fixture run as release evidence.
     fresh = ["--no-build-cache", "--rerun-tasks"] if args.require_live else []
-    result["fixture_exit"] = subprocess.run([gradle, *fresh, *tasks], cwd=ROOT).returncode
+    result["fixture_exit"] = 0 if args.from_last_build else subprocess.run([gradle, *fresh, *tasks], cwd=ROOT).returncode
     result["cli_tests"] = reports(ROOT / "syncr-cli/build/test-results/test")
     fixture_reports = ROOT / "syncr-cli/build/test-results/test"
     if fixture_reports.exists():
@@ -116,7 +128,7 @@ def main():
     result["matrix"] = matrix_coverage(matrix)
     result["missing_matrix_cases"] = {family: coverage["missing"] for family, coverage in result["matrix"].items() if coverage["missing"]}
     result["local_smoke"] = []
-    if result["fixture_exit"] == 0 and successful(result["cli_tests"]):
+    if result["fixture_exit"] == 0 and clean(result["cli_tests"]):
         for family in sorted(FAMILIES - {"dropbox"}):
             if not result["matrix"][family]["missing"]:
                 passed.add(family)
@@ -147,7 +159,7 @@ def main():
                         run.update(family=family, repository=match[3])
         result["live"].append(run)
     result["missing_live_families"] = sorted(FAMILIES - passed)
-    failed = (result["fixture_exit"] != 0 or not successful(result["cli_tests"])
+    failed = (result["fixture_exit"] != 0 or not clean(result["cli_tests"])
               or bool(result["missing_matrix_cases"])
               or any(run["exit"] != 0 or not successful(run["results"]) or "family" not in run for run in result["live"]))
     result["release_gate"] = "failed" if failed else "blocked" if result["missing_live_families"] else "passed"

@@ -2,9 +2,12 @@ package io.fginc.syncr.crypto;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.HexFormat;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /** Published vectors for every primitive: RFC 5869, RFC 9106, and the GCM specification. */
@@ -55,5 +58,16 @@ class KnownAnswerTest {
             assertEquals("d0d1c8a799996bf0265b98b5d48ab919", HEX.formatHex(Arrays.copyOfRange(sealed, 16, 32)));
             assertArrayEquals(new byte[16], Aead.open(key, new byte[12], new byte[0], sealed));
         }
+    }
+
+    /** Not an {@link OutOfMemoryError}, which callers that release what they opened do not catch. */
+    @Test
+    void aDerivationThatDoesNotFitInMemorySaysSo() {
+        Argon2.Params params = new Argon2.Params(Argon2.Params.MAX_MEMORY_KIB, 1, 1);
+        Assumptions.assumeTrue(Runtime.getRuntime().maxMemory() < Argon2.Params.MAX_MEMORY_KIB * 1024L);
+        var e = assertThrows(
+                Argon2.NotEnoughMemory.class,
+                () -> Argon2.deriveKek("passphrase".toCharArray(), new byte[Argon2.SALT_LENGTH], params));
+        assertTrue(e.getMessage().contains("1024 MiB"), e.getMessage());
     }
 }
