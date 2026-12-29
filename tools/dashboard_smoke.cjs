@@ -481,7 +481,7 @@ async function health(page) {
   roots[4].progress = [{ destination: 'backend', phase: 'Uploading', total: 3, remaining: 2, unit: 'objects', bytes: 200, rate: 50, eta: 4 },
     { destination: 'local', phase: 'Scanning' }];
   await page.route('**/api/conflicts?*', route => route.fulfill({ json: { roots: [] } }));
-  await page.route(pattern, route => route.fulfill({ json: { ui: { published: false }, roots, unopened: [] } }));
+  await page.route(pattern, route => route.fulfill({ json: { ui: { published: false, build: { version: 'test' } }, roots, unopened: [] } }));
   await page.reload();
   const metrics = main(page).locator('.metrics');
   await metrics.getByText('1 / 5').waitFor();
