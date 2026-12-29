@@ -109,6 +109,10 @@ public final class Tx {
         return new CollisionRepository(connection);
     }
 
+    public AuthorHistory authors() {
+        return new AuthorHistory(connection);
+    }
+
     public GcCandidates gcCandidates() {
         return new GcCandidates(connection);
     }

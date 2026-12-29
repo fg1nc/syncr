@@ -33,7 +33,8 @@ public final class Migrator {
             "V8__backend_delivery.sql",
             "V9__collision_names.sql",
             "V10__directory_index.sql",
-            "V11__actor_signing_key.sql");
+            "V11__actor_signing_key.sql",
+            "V12__author_history.sql");
 
     public static final int LATEST = SCRIPTS.size();
 

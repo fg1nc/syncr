@@ -332,7 +332,6 @@ public final class RemoteSync implements AutoCloseable {
             filesApplied += applied.applied() + applied.deleted() + applied.directories();
             listener.pulled(poll, applied);
             if (held(automatic)) return;
-            if (poll.indexed() > 0) checkpoint();
             if (applied.localChanges() > 0 && !held(automatic)) {
                 Publisher.Outcome outcome = new Publisher(ws).publish();
                 listener.published(outcome);
@@ -342,6 +341,8 @@ public final class RemoteSync implements AutoCloseable {
                     again.notes().forEach(listener::note);
                 }
             }
+            if (held(automatic)) return;
+            checkpoint();
             if (held(automatic)) return;
             // A hybrid root owes the backend whatever it has retained. This runs after applying and
             // publishing so that a commit reaches the backend in the same pass that created it,
@@ -430,8 +431,8 @@ public final class RemoteSync implements AutoCloseable {
             new Checkpoints(ws)
                     .writeIfDue()
                     .ifPresent(w -> listener.note(
-                            "wrote checkpoint " + w.actor().encoded().substring(0, 6) + "/" + w.seq() + " ("
-                                    + w.versions() + " versions, " + w.actors() + " actors)"));
+                            "wrote checkpoint " + w.actor().encoded().substring(0, 6) + "/" + w.number() + " ("
+                                    + w.versions() + " versions, " + w.lastSeq() + " commits)"));
         } catch (RuntimeException e) {
             listener.note("checkpoint not written: " + e.getMessage());
         }

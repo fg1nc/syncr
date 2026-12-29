@@ -3,11 +3,16 @@ package io.fginc.syncr.format;
 import io.fginc.syncr.crypto.FormatException;
 import io.fginc.syncr.crypto.Identifier;
 import io.fginc.syncr.crypto.ObjectKind;
+import io.fginc.syncr.model.Kind;
+import io.fginc.syncr.model.Version;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 /** Reads records, changesets and file bytes back, verifying every signature, hash and digest on the way. */
@@ -49,19 +54,31 @@ public final class RepositoryReader {
         return new ReadCommit(commit, Sha256.of(bytes));
     }
 
-    public Checkpoint readCheckpoint(ObjectFetcher fetcher, Identifier actor, long seq) {
-        String namespace = Checkpoint.namespace(actor);
-        String name = ObjectSealer.commitName(seq);
+    /**
+     * A checkpoint root and the hash of its wire object. {@code checkpoint} is empty for one written by
+     * syncr 0.4, which covers several authors: only its objects matter, through {@code changesetRoot}.
+     */
+    public record ReadCheckpoint(Optional<Checkpoint> checkpoint, ObjectRef changesetRoot, byte[] wireHash) {}
+
+    /** Fetches and authenticates a checkpoint root by its name; only its subject may have written it. */
+    public ReadCheckpoint readCheckpoint(ObjectFetcher fetcher, Identifier subject, long number) {
+        String namespace = Checkpoint.namespace(subject);
+        String name = Checkpoint.name(number);
         byte[] bytes = fetcher.fetch(namespace, name);
-        Checkpoint checkpoint = signed(
+        Checkpoint.Decoded decoded = signed(
                 ObjectKind.CHECKPOINT,
                 sealer.open(ObjectKind.CHECKPOINT, namespace, name, bytes),
                 Checkpoint::decode,
-                Checkpoint::actor);
-        if (!checkpoint.actor().equals(actor) || checkpoint.seq() != seq) {
-            throw new FormatException("checkpoint " + namespace + "/" + name + " claims another actor or sequence");
+                Checkpoint.Decoded::writer);
+        if (!decoded.writer().equals(subject)) {
+            throw new FormatException("checkpoint " + namespace + "/" + name + " was written by another device");
         }
-        return checkpoint;
+        decoded.checkpoint().ifPresent(checkpoint -> {
+            if (!checkpoint.subject().equals(subject) || checkpoint.number() != number) {
+                throw new FormatException("checkpoint " + namespace + "/" + name + " claims another author or number");
+            }
+        });
+        return new ReadCheckpoint(decoded.checkpoint(), decoded.changesetRoot(), Sha256.of(bytes));
     }
 
     /** Fetches and authenticates the membership record opening {@code epoch}; the sealer must hold that epoch's keys. */
@@ -129,22 +146,83 @@ public final class RepositoryReader {
         return ack;
     }
 
+    /**
+     * Every version the checkpoint covers. Refuses records of another author, records beyond its last commit,
+     * a count that differs from the root, and objects that the subject did not upload where it says it did.
+     */
     public List<ChangesetRecord> readCheckpointRecords(ObjectFetcher fetcher, Checkpoint checkpoint) {
-        return Changeset.read(checkpoint.changesetRoot(), fetcher, sealer);
+        Identifier subject = checkpoint.subject();
+        List<ChangesetRecord> records =
+                Changeset.read(checkpoint.changesetRoot(), ownOnly(fetcher, subject, "the checkpoint"), sealer);
+        if (records.size() != checkpoint.versionCount()) {
+            throw new FormatException(
+                    "the checkpoint holds " + records.size() + " versions instead of " + checkpoint.versionCount());
+        }
+        Set<Object> operations = new HashSet<>();
+        for (ChangesetRecord record : records) {
+            Version version = record.version();
+            if (!version.dot().actor().value().equals(subject.encoded())
+                    || version.dot().sequence() < 1
+                    || version.dot().sequence() > checkpoint.lastSeq()) {
+                throw new FormatException("the checkpoint holds a version outside the history it covers");
+            }
+            if (!operations.add(version.id()) || !operations.add(List.of(version.path(), version.dot()))) {
+                throw new FormatException("the checkpoint repeats a version");
+            }
+            if (version.dot().sequence() >= checkpoint.ownObjectsFrom()) {
+                requireOwn(subject, record, "the checkpoint");
+            }
+        }
+        return records;
     }
 
-    /** The wire hash of a stored commit, or empty when it cannot be fetched: how a checkpoint's frontier is validated. */
-    public java.util.Optional<byte[]> commitHash(ObjectFetcher fetcher, Identifier actor, long seq) {
-        try {
-            return java.util.Optional.of(
-                    Sha256.of(fetcher.fetch(ObjectSealer.commitNamespace(actor, seq), ObjectSealer.commitName(seq))));
-        } catch (FormatException e) {
-            return java.util.Optional.empty();
+    private void requireOwn(Identifier author, ChangesetRecord record, String what) {
+        record.manifest()
+                .ifPresent(manifest -> manifest.entries()
+                        .forEach(entry -> requireOwn(author, entry.object().name(), what)));
+    }
+
+    /** Refuses an object that {@code author} did not upload; {@code what} names the record in the message. */
+    public void requireOwn(Identifier author, Identifier object, String what) {
+        if (!sealer.uploadedBy(author, object)) {
+            throw new FormatException(what + " uses data that another device uploaded");
         }
     }
 
+    /** Checks the name of every page before it is fetched. */
+    private ObjectFetcher ownOnly(ObjectFetcher fetcher, Identifier author, String what) {
+        return (namespace, name) -> {
+            requireOwn(author, Identifier.parse(name), what);
+            return fetcher.fetch(namespace, name);
+        };
+    }
+
+    /** The wire hash of a stored commit, or empty when it cannot be fetched: how a checkpoint's frontier is validated. */
+    public Optional<byte[]> commitHash(ObjectFetcher fetcher, Identifier actor, long seq) {
+        try {
+            return Optional.of(
+                    Sha256.of(fetcher.fetch(ObjectSealer.commitNamespace(actor, seq), ObjectSealer.commitName(seq))));
+        } catch (FormatException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** The versions of a commit, each with its content. A commit that states it owns its objects is held to it. */
     public List<ChangesetRecord> readChangeset(ObjectFetcher fetcher, Commit commit) {
-        return Changeset.read(commit.changesetRoot(), fetcher, sealer);
+        ObjectFetcher pages = commit.ownObjects() ? ownOnly(fetcher, commit.actor(), "the commit") : fetcher;
+        if (commit.ownObjects()) {
+            commit.dependencies().forEach(ref -> requireOwn(commit.actor(), ref.name(), "the commit"));
+        }
+        List<ChangesetRecord> records = Changeset.read(commit.changesetRoot(), pages, sealer);
+        for (ChangesetRecord record : records) {
+            if (record.version().kind() == Kind.FILE && !record.contentKept()) {
+                throw new FormatException("a commit names a file without its content");
+            }
+            if (commit.ownObjects()) {
+                requireOwn(commit.actor(), record, "the commit");
+            }
+        }
+        return records;
     }
 
     /** True when every dependency the root lists can be fetched and matches its hash; the pending-dependencies check. */

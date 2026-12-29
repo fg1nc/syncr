@@ -499,8 +499,9 @@ public final class PeerHistory {
         }
         update(
                 tx,
-                "UPDATE peer_history_root SET previous_hash=?,detail=NULL WHERE id=?",
+                "UPDATE peer_history_root SET previous_hash=?,own_objects=?,detail=NULL WHERE id=?",
                 commit.previousHash().map(Sha256::hex).orElse(null),
+                commit.ownObjects(),
                 root.id());
         enqueue(tx, root.id(), object(commit.changesetRoot()), "CHANGESET", "", 1, 0, 0, true);
         for (ObjectRef dep : commit.dependencies()) enqueue(tx, root.id(), object(dep), "ANY", "", 0, 0, 0, false);
@@ -544,6 +545,7 @@ public final class PeerHistory {
                     version.id().value(),
                     parent.value());
         if (version.kind() != Kind.FILE) return;
+        if (!encoded.contentKept()) throw new FormatException("a commit names a file without its content");
         update(
                 tx,
                 "INSERT INTO peer_history_file(root_id,version_id,file_length,digest,segment_count) VALUES(?,?,?,?,?)",
@@ -729,6 +731,7 @@ public final class PeerHistory {
     /** Retained ancestors certify their own closures recursively; coverage alone never substitutes for bytes. */
     private boolean finish(Root root) {
         boolean finished = ws.state().transaction(tx -> {
+            requireOwnObjects(tx, root);
             String previous;
             try (var p = statement(tx, "SELECT previous_hash FROM peer_history_root WHERE id=?", root.id());
                     var rs = p.executeQuery()) {
@@ -816,6 +819,19 @@ public final class PeerHistory {
         });
         if (finished) store.acknowledge();
         return finished;
+    }
+
+    /** Before the commit is offered to anyone: when it states that it owns its objects, every one of them says so. */
+    private void requireOwnObjects(Tx tx, Root root) throws SQLException {
+        Identifier author = Identifier.parse(root.actor());
+        try (var p = statement(
+                        tx,
+                        "SELECT o.name FROM peer_history_object o JOIN peer_history_root h ON h.id=o.root_id "
+                                + "WHERE h.id=? AND h.own_objects=TRUE AND o.namespace LIKE 'objects/%'",
+                        root.id());
+                var rs = p.executeQuery()) {
+            while (rs.next()) ws.reader().requireOwn(author, Identifier.parse(rs.getString(1)), "the commit");
+        }
     }
 
     private record Causal(String path, io.fginc.syncr.model.VersionVector vector, long root) {}

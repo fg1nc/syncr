@@ -8,6 +8,7 @@ import io.fginc.syncr.filesystem.ScanResult;
 import io.fginc.syncr.filesystem.Scanner;
 import io.fginc.syncr.format.ByteSource;
 import io.fginc.syncr.format.DataPacker;
+import io.fginc.syncr.format.FileManifest;
 import io.fginc.syncr.format.ManifestEntry;
 import io.fginc.syncr.format.ObjectFetcher;
 import io.fginc.syncr.format.ObjectRef;
@@ -863,8 +864,12 @@ public final class Publisher {
         Optional<VersionId> lender = tx.manifests().latestOwned(next.path(), ws.actorId());
         if (lender.isEmpty()) return Optional.empty();
         Version own = tx.versions().load(lender.get()).orElseThrow();
-        var rows = tx.manifests().load(own.id());
-        return Optional.of(new DataPacker.Previous(Indexer.fromRows(own, rows), reads));
+        FileManifest manifest = Indexer.fromRows(own, tx.manifests().load(own.id()));
+        // Readers know who uploaded an object from its name. Names given by syncr 0.4 do not say.
+        boolean named = manifest.entries().stream()
+                .allMatch(entry ->
+                        ws.sealer().uploadedBy(ws.actor(), entry.object().name()));
+        return named ? Optional.of(new DataPacker.Previous(manifest, reads)) : Optional.empty();
     }
 
     private Outcome run(Captured captured) {

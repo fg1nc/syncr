@@ -219,7 +219,7 @@ public final class History {
     private void write(Version version, Path root, Path destination) throws IOException {
         FileManifest manifest = new Indexer(ws).manifest(version).orElse(null);
         if (manifest == null) {
-            throw new EngineException("no manifest indexed for version " + version.id());
+            throw new EngineException("the content of version " + version.id() + " is no longer kept");
         }
         LocalPaths.check(root, destination);
         Files.createDirectories(destination.getParent());

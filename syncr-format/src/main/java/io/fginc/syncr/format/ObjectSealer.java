@@ -9,6 +9,8 @@ import io.fginc.syncr.crypto.ObjectKind;
 import io.fginc.syncr.crypto.RandomSource;
 import io.fginc.syncr.crypto.SecretBytes;
 import io.fginc.syncr.crypto.WireSize;
+import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -16,8 +18,9 @@ import java.util.List;
  * repository's key hierarchies: the current epoch's for sealing, and every
  * epoch this client may read for opening, newest first (an object does not
  * say which epoch sealed it; the tag tells). Names in the {@code objects}
- * namespace are random identifiers; commit names are deterministic
- * (FORMAT.md section 4).
+ * namespace are random identifiers, which end with a tag of their uploader
+ * when the sealer writes for one ({@link #forAuthor}); commit names are
+ * deterministic (FORMAT.md section 4).
  */
 public final class ObjectSealer {
 
@@ -25,6 +28,7 @@ public final class ObjectSealer {
     private final KeyHierarchy keys;
     private final WireSize size;
     private final RandomSource random;
+    private final Identifier author;
 
     public ObjectSealer(KeyHierarchy keys, WireSize size, RandomSource random) {
         this(List.of(keys), size, random);
@@ -32,6 +36,10 @@ public final class ObjectSealer {
 
     /** {@code ring} holds the current epoch's hierarchy first, then older epochs this client still reads. */
     public ObjectSealer(List<KeyHierarchy> ring, WireSize size, RandomSource random) {
+        this(ring, size, random, null);
+    }
+
+    private ObjectSealer(List<KeyHierarchy> ring, WireSize size, RandomSource random, Identifier author) {
         if (ring.isEmpty()) {
             throw new IllegalArgumentException("a sealer needs at least one key hierarchy");
         }
@@ -39,6 +47,32 @@ public final class ObjectSealer {
         this.keys = ring.getFirst();
         this.size = size;
         this.random = random;
+        this.author = author;
+    }
+
+    /** The same keys, naming every object it seals as an upload of {@code actor}. */
+    public ObjectSealer forAuthor(Identifier actor) {
+        return new ObjectSealer(ring, size, random, actor);
+    }
+
+    /** True when {@code name} was given to an object by {@link #forAuthor} for that actor, in any epoch of the ring. */
+    public boolean uploadedBy(Identifier actor, Identifier name) {
+        byte[] bytes = name.bytes();
+        int split = bytes.length - KeyHierarchy.OWNER_TAG_LENGTH;
+        byte[] unique = Arrays.copyOf(bytes, split);
+        byte[] tag = Arrays.copyOfRange(bytes, split, bytes.length);
+        return ring.stream().anyMatch(epoch -> Arrays.equals(tag, epoch.ownerTag(actor, unique)));
+    }
+
+    private Identifier freshName() {
+        if (author == null) {
+            return Identifier.random(random);
+        }
+        byte[] unique = random.bytes(Identifier.LENGTH - KeyHierarchy.OWNER_TAG_LENGTH);
+        return new Identifier(ByteBuffer.allocate(Identifier.LENGTH)
+                .put(unique)
+                .put(keys.ownerTag(author, unique))
+                .array());
     }
 
     public WireSize size() {
@@ -59,7 +93,7 @@ public final class ObjectSealer {
 
     /** Seals under a fresh random identifier in the objects namespace. */
     public SealedObject seal(ObjectKind kind, byte[] payload) {
-        Identifier name = Identifier.random(random);
+        Identifier name = freshName();
         return sealAt(kind, objectsNamespace(name), name.encoded(), payload);
     }
 

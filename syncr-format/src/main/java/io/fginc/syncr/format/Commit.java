@@ -13,7 +13,10 @@ import java.util.Optional;
 /**
  * The COMMIT root of FORMAT.md section 8. Its name is deterministic, so a
  * retry after an ambiguous upload reads the exact name back; two different
- * objects under one name are a fork of the author chain.
+ * objects under one name are a fork of the author chain. With
+ * {@code ownObjects} the commit states that every object it reaches was
+ * uploaded by its actor, which readers check on the names; a commit without
+ * it comes from syncr 0.4 and may reuse the objects of another device.
  */
 public record Commit(
         Identifier repoId,
@@ -23,7 +26,23 @@ public record Commit(
         Optional<byte[]> previousHash,
         ObjectRef changesetRoot,
         List<ObjectRef> dependencies,
-        long displayTimestamp) {
+        long displayTimestamp,
+        boolean ownObjects) {
+
+    /** Mandatory flag: every object the commit reaches was uploaded by its actor. */
+    static final int OWN_OBJECTS = 1;
+
+    public Commit(
+            Identifier repoId,
+            int epoch,
+            Identifier actor,
+            long seq,
+            Optional<byte[]> previousHash,
+            ObjectRef changesetRoot,
+            List<ObjectRef> dependencies,
+            long displayTimestamp) {
+        this(repoId, epoch, actor, seq, previousHash, changesetRoot, dependencies, displayTimestamp, true);
+    }
 
     public Commit {
         if (seq < 1) {
@@ -61,7 +80,7 @@ public record Commit(
                 + 8);
         out.put(repoId.bytes())
                 .putShort((short) ObjectEnvelope.FORMAT_MAJOR)
-                .putInt(0)
+                .putInt(ownObjects ? OWN_OBJECTS : 0)
                 .putInt(epoch);
         out.put(actor.bytes()).putLong(seq);
         // previousCommitName is implied by (actor, seq - 1) in this layout; the slot stays for section 8's shape.
@@ -87,7 +106,7 @@ public record Commit(
         int major = in.getShort() & 0xffff;
         UnsupportedFormatException.requireMajor("the commit", major);
         int flags = in.getInt();
-        UnsupportedFormatException.requireNoFlags("the commit", flags);
+        UnsupportedFormatException.requireFlags("the commit", flags, OWN_OBJECTS);
         int epoch = in.getInt();
         Identifier actor = RecordCodec.readId(in);
         long seq = in.getLong();
@@ -109,6 +128,7 @@ public record Commit(
         if (in.hasRemaining()) {
             throw new FormatException("trailing bytes in commit");
         }
-        return new Commit(repoId, epoch, actor, seq, previousHash, root, dependencies, timestamp);
+        return new Commit(
+                repoId, epoch, actor, seq, previousHash, root, dependencies, timestamp, (flags & OWN_OBJECTS) != 0);
     }
 }

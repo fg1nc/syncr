@@ -28,17 +28,28 @@ import java.util.TreeMap;
  */
 public final class RecordCodec {
 
-    /** A record as it sits on the wire: inline entries plus an optional continuation reference. */
+    /** What follows the inline entries: nothing, a reference to a manifest page, or the word that no content is kept. */
+    private static final int NO_CONTINUATION = 0;
+
+    private static final int CONTINUATION = 1;
+    private static final int CONTENT_NOT_KEPT = 2;
+
+    /**
+     * A record as it sits on the wire: inline entries plus an optional continuation reference. A FILE without
+     * {@code contentKept} has no segments: its digest and length are known, its bytes are gone.
+     */
     public record Encoded(
             Version version,
             long fileLength,
             byte[] digest,
             int segmentCount,
             List<ManifestEntry> inline,
-            Optional<ObjectRef> continuation) {}
+            Optional<ObjectRef> continuation,
+            boolean contentKept) {}
 
     private RecordCodec() {}
 
+    /** A FILE without a manifest is written as a version whose content is not kept. */
     public static byte[] encode(
             Version v, Optional<FileManifest> manifest, List<ManifestEntry> inline, Optional<ObjectRef> continuation) {
         byte[] path = v.path().value().getBytes(StandardCharsets.UTF_8);
@@ -111,17 +122,16 @@ public final class RecordCodec {
             out.putShort((short) attrBytes.get(i + 1).length).put(attrBytes.get(i + 1));
         }
         if (v.kind() == Kind.FILE) {
-            FileManifest m = manifest.orElseThrow();
-            out.putLong(m.fileLength())
-                    .put(m.digest())
-                    .putInt(m.entries().size())
+            out.putLong(v.content().length())
+                    .put(Sha256.fromHex(v.content().digest()))
+                    .putInt(manifest.map(m -> m.entries().size()).orElse(0))
                     .putInt(inline.size());
             inline.forEach(e -> e.write(out));
             if (continuation.isPresent()) {
-                out.put((byte) 1);
+                out.put((byte) CONTINUATION);
                 continuation.get().write(out);
             } else {
-                out.put((byte) 0);
+                out.put((byte) (manifest.isPresent() ? NO_CONTINUATION : CONTENT_NOT_KEPT));
             }
         }
         if (out.hasRemaining()) {
@@ -205,6 +215,7 @@ public final class RecordCodec {
         int segmentCount = 0;
         List<ManifestEntry> inline = List.of();
         Optional<ObjectRef> continuation = Optional.empty();
+        boolean contentKept = kind == Kind.FILE;
         if (kind == Kind.FILE) {
             fileLength = in.getLong();
             if (fileLength < 0) {
@@ -226,9 +237,14 @@ public final class RecordCodec {
             }
             inline = entries;
             int present = in.get() & 0xff;
-            if (present == 1) {
+            if (present == CONTINUATION) {
                 continuation = Optional.of(ObjectRef.read(in));
-            } else if (present != 0) {
+            } else if (present == CONTENT_NOT_KEPT) {
+                if (segmentCount != 0) {
+                    throw new FormatException("a version without content names segments");
+                }
+                contentKept = false;
+            } else if (present != NO_CONTINUATION) {
                 throw new FormatException("bad continuation flag");
             }
             if (inlineCount < segmentCount && continuation.isEmpty()) {
@@ -245,7 +261,7 @@ public final class RecordCodec {
                 parents,
                 content,
                 Attributes.of(attributes));
-        return new Encoded(version, fileLength, digest, segmentCount, inline, continuation);
+        return new Encoded(version, fileLength, digest, segmentCount, inline, continuation, contentKept);
     }
 
     static int kindCode(Kind kind) {

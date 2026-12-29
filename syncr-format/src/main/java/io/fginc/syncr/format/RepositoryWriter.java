@@ -62,7 +62,7 @@ public final class RepositoryWriter {
 
     /** Manifests to reuse, each of an earlier version by the same author, keyed by the new version's id. */
     public RepositoryWriter(ObjectSealer sealer, ActorKey key, Map<VersionId, DataPacker.Previous> previous) {
-        this.sealer = sealer;
+        this.sealer = sealer.forAuthor(key.actor());
         this.key = key;
         this.previous = Map.copyOf(previous);
     }
@@ -193,21 +193,50 @@ public final class RepositoryWriter {
         }
     }
 
-    /** Writes every retained version and manifest as a changeset tree and seals the checkpoint root above it. */
+    /**
+     * Seals the writer's own history as a changeset tree and the checkpoint root above it. {@code records} are
+     * all its versions up to commit {@code lastSeq}, whose wire hash is {@code lastHash}; {@code previousHash}
+     * is that of checkpoint {@code number - 1}, empty for the first one.
+     */
     public CheckpointSet writeCheckpoint(
             Identifier repoId,
             int epoch,
-            Identifier actor,
-            long seq,
-            List<Checkpoint.Frontier> frontier,
+            long number,
+            Optional<byte[]> previousHash,
+            long lastSeq,
+            byte[] lastHash,
             List<ChangesetRecord> records,
             long displayTimestamp) {
-        requireOwn(actor);
+        Identifier actor = key.actor();
         Changeset.Written changeset = Changeset.write(records, sealer);
-        Checkpoint checkpoint =
-                new Checkpoint(repoId, epoch, actor, seq, frontier, changeset.root(), records.size(), displayTimestamp);
+        Checkpoint checkpoint = new Checkpoint(
+                repoId,
+                epoch,
+                actor,
+                actor,
+                number,
+                lastSeq,
+                lastHash,
+                previousHash,
+                ownObjectsFrom(actor, records),
+                changeset.root(),
+                records.size(),
+                displayTimestamp);
         SealedObject root = sealSigned(
                 ObjectKind.CHECKPOINT, checkpoint.namespace(), checkpoint.name(), actor, checkpoint.encode());
         return new CheckpointSet(changeset.pages(), root, checkpoint);
+    }
+
+    private long ownObjectsFrom(Identifier actor, List<ChangesetRecord> records) {
+        long from = 1;
+        for (ChangesetRecord record : records) {
+            boolean own = record.manifest().stream()
+                    .flatMap(manifest -> manifest.entries().stream())
+                    .allMatch(entry -> sealer.uploadedBy(actor, entry.object().name()));
+            if (!own) {
+                from = Math.max(from, record.version().dot().sequence() + 1);
+            }
+        }
+        return from;
     }
 }
