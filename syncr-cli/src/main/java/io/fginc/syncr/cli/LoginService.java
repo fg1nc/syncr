@@ -278,7 +278,13 @@ final class LoginService {
      */
     static boolean restart(Path executable, Path config, Path ran) throws IOException {
         if (executable.equals(ran)) {
-            launchctl("kickstart", domain() + "/" + LABEL);
+            String job = domain() + "/" + LABEL;
+            try {
+                launchctl("kickstart", job);
+            } catch (IOException refused) {
+                // launchd can have started it by itself in the meantime.
+                if (jobPid(launchctl("print", job)).isEmpty()) throw refused;
+            }
             return true;
         }
         Optional<String> program = installedProgram();

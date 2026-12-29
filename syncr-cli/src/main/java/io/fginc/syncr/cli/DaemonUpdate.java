@@ -313,8 +313,12 @@ final class DaemonUpdate {
     }
 
     /** For a daemon that is up: whatever the last restart was waiting for has happened. */
-    static void clear(Path config) throws IOException {
-        Files.deleteIfExists(config.resolve(MARKER));
+    static void clear(Path config) {
+        try {
+            Files.deleteIfExists(config.resolve(MARKER));
+        } catch (IOException kept) {
+            // Only a message depends on it, so the daemon goes on.
+        }
     }
 
     /** Why no daemon is running, when that is because a restart did not finish. */

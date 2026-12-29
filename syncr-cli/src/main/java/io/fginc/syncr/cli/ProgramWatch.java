@@ -7,7 +7,6 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.UserDefinedFileAttributeView;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
@@ -35,7 +34,10 @@ final class ProgramWatch {
 
     static final Duration INTERVAL = Duration.ofSeconds(5);
 
-    /** Longer than an installer leaves the path empty between the old version and the new one. */
+    /**
+     * Longer than an installer leaves the path empty between the old version and the new one.
+     * Counted in looks, so that the time a computer sleeps in between does not count.
+     */
     static final Duration GONE_AFTER = Duration.ofMinutes(10);
 
     private static final int ATTEMPTS = 5;
@@ -49,7 +51,7 @@ final class ProgramWatch {
     private Identity current;
     private Identity candidate;
     private int failures;
-    private Instant missingSince;
+    private long missing;
 
     ProgramWatch(Path program, String version, Function<Path, Optional<String>> versionOf) {
         this.program = program;
@@ -63,14 +65,13 @@ final class ProgramWatch {
         return program;
     }
 
-    Seen look(Instant now) {
+    Seen look() {
         Identity seen = identity(program);
         if (seen == null) {
             candidate = null;
-            if (missingSince == null) missingSince = now;
-            return Duration.between(missingSince, now).compareTo(GONE_AFTER) >= 0 ? Seen.GONE : Seen.SAME;
+            return INTERVAL.multipliedBy(++missing).compareTo(GONE_AFTER) >= 0 ? Seen.GONE : Seen.SAME;
         }
-        missingSince = null;
+        missing = 0;
         if (seen.equals(current)) return Seen.SAME;
         if (!seen.equals(candidate)) {
             candidate = seen;

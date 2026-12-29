@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -15,8 +14,6 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class ProgramWatchTest {
-
-    private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
 
     @TempDir
     Path dir;
@@ -32,8 +29,8 @@ class ProgramWatchTest {
     }
 
     private ProgramWatch.Seen settled(ProgramWatch watch) {
-        assertEquals(ProgramWatch.Seen.SAME, watch.look(NOW), "a file may still be being written when first seen");
-        return watch.look(NOW);
+        assertEquals(ProgramWatch.Seen.SAME, watch.look(), "a file may still be being written when first seen");
+        return watch.look();
     }
 
     @Test
@@ -45,11 +42,11 @@ class ProgramWatchTest {
         // The same version installed again is not a reason to restart anything.
         Files.delete(program);
         Files.writeString(program, "1.0.0");
-        Files.setLastModifiedTime(program, java.nio.file.attribute.FileTime.from(NOW));
+        Files.setLastModifiedTime(program, java.nio.file.attribute.FileTime.fromMillis(0));
         assertEquals(ProgramWatch.Seen.SAME, settled(watch));
 
         Files.delete(program);
-        assertEquals(ProgramWatch.Seen.SAME, watch.look(NOW), "an installer leaves the path empty for a moment");
+        assertEquals(ProgramWatch.Seen.SAME, watch.look(), "an installer leaves the path empty for a moment");
         Files.writeString(program, "1.0.10");
         assertEquals(ProgramWatch.Seen.REPLACED, settled(watch));
         assertEquals(ProgramWatch.Seen.SAME, settled(watch), "one replacement was acted on twice");
@@ -78,9 +75,9 @@ class ProgramWatchTest {
         });
         Files.writeString(program, "");
         int looks = 0;
-        while (watch.look(NOW) == ProgramWatch.Seen.SAME) assertTrue(++looks < 20, "never gave up");
+        while (watch.look() == ProgramWatch.Seen.SAME) assertTrue(++looks < 20, "never gave up");
         int spent = tries.get();
-        for (int i = 0; i < 10; i++) assertEquals(ProgramWatch.Seen.SAME, watch.look(NOW));
+        for (int i = 0; i < 10; i++) assertEquals(ProgramWatch.Seen.SAME, watch.look());
         assertEquals(spent, tries.get(), "it kept running a program that does not run");
 
         Files.writeString(program, "2.0.0");
@@ -92,10 +89,9 @@ class ProgramWatchTest {
         Path program = Files.writeString(dir.resolve("syncr"), "1.0.0");
         ProgramWatch watch = new ProgramWatch(program, "1.0.0", ProgramWatchTest::version);
         Files.delete(program);
-        assertEquals(ProgramWatch.Seen.SAME, watch.look(NOW));
-        Instant later = NOW.plus(ProgramWatch.GONE_AFTER);
-        assertEquals(ProgramWatch.Seen.SAME, watch.look(later.minusSeconds(1)));
-        assertEquals(ProgramWatch.Seen.GONE, watch.look(later));
+        long looks = ProgramWatch.GONE_AFTER.dividedBy(ProgramWatch.INTERVAL);
+        for (int i = 1; i < looks; i++) assertEquals(ProgramWatch.Seen.SAME, watch.look());
+        assertEquals(ProgramWatch.Seen.GONE, watch.look());
     }
 
     @Test

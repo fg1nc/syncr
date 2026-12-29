@@ -2672,7 +2672,7 @@ public final class SyncrCli implements Runnable {
                 while (daemon.running()) {
                     try {
                         Thread.sleep(ProgramWatch.INTERVAL);
-                        switch (watch.look(java.time.Instant.now())) {
+                        switch (watch.look()) {
                             case SAME -> {}
                             case GONE -> {
                                 out.println(program + " was removed; closing the daemon that ran from it");
