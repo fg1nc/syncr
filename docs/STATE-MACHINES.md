@@ -34,7 +34,7 @@ stateDiagram-v2
     CAPTURED --> RESERVED: reserve author sequence + intent in one DB transaction
     CAPTURED --> ABANDONED: snapshot unstable or superseded by a newer capture
     RESERVED --> READY: complete ciphertext objects frozen in the durable spool
-    RESERVED --> ABANDONED: encoding failed (sequence gap stays)
+    RESERVED --> [*]: encoding failed (nothing was sent, the sequence is reserved again)
     READY --> UPLOADING: first object PUT issued
     UPLOADING --> UPLOADING: object confirmed, receipt stored
     UPLOADING --> VERIFIED: every dependency confirmed or read back byte-exact
@@ -50,7 +50,7 @@ stateDiagram-v2
 | State | Durable evidence | Recovery on restart |
 | --- | --- | --- |
 | CAPTURED | Snapshot rows with fingerprints | Re-verify fingerprints; if the files changed, abandon and recapture |
-| RESERVED | Sequence and intent row committed together | Rebuild ciphertext from the snapshot; if the snapshot inputs are gone, abandon (gap allowed). An edited conflict copy then stands for its source version again, so the next capture finds the edit |
+| RESERVED | Sequence and intent row committed together | Rebuild ciphertext from the snapshot; if the snapshot inputs are gone, drop the row and hand the sequence back. An edited conflict copy then stands for its source version again, so the next capture finds the edit |
 | READY | Spool files with recorded digests | Verify spool digests; corrupt spool means back to RESERVED |
 | UPLOADING | Receipts per object | Objects without a receipt are re-PUT with identical bytes; an ambiguous receipt is resolved by readback |
 | VERIFIED | Dependency verification row | Proceed to PUBLISHING |
@@ -187,8 +187,8 @@ Rules NS-02 to NS-07 belong to SYN-007 and SYN-015; NS-08 to NS-10 to SYN-014; N
 
 The [P2P contract](P2P.md) defines additional state, not aliases for the provider machine:
 
-- **Local publication:** RESERVED → FROZEN → LOCAL_COMMITTED, or abandonment of an incomplete
-  reservation with a permanent sequence gap. Immutable committed bytes remain retained;
+- **Local publication:** RESERVED → FROZEN → LOCAL_COMMITTED, or release of an incomplete
+  reservation, whose sequence the next publication takes. Immutable committed bytes remain retained;
   no remote acknowledgment holds open this local author-chain transition.
 - **Inbound receipt:** DISCOVERED → OBJECT_RETAINED/PENDING_DEPENDENCIES → COMMIT_RETAINED.
   The complete receipt requires the retained transitive closure, followed independently

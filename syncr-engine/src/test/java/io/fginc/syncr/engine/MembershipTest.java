@@ -191,6 +191,101 @@ class MembershipTest {
         assertFalse(record.retained().contains(actorB));
     }
 
+    /** Retires A from B, then returns what a client that joins afterwards has in its folder. */
+    private Set<String> filesOfANewcomerAfterRetiring(Identifier actorA, String store, Identifier repoId, Path b)
+            throws IOException {
+        try (Workspace wb = open(b, Corpus.PASSPHRASE)) {
+            new Indexer(wb).poll();
+            new Members(wb).retire(List.of(actorA), ROTATED.toCharArray());
+        }
+        Path c = Files.createDirectories(dir.resolve("newcomer"));
+        try (Workspace wc = connect(c, store, repoId, ROTATED)) {
+            Indexer.PollReport poll = new Indexer(wc).poll();
+            assertEquals(0, poll.invalid(), poll.toString());
+            new Applier(wc).apply();
+        }
+        return Corpus.snapshot(c, false).keySet();
+    }
+
+    @Test
+    void retirementKeepsWhatWasPublishedAfterAnInterruptedPublication() throws IOException {
+        String store = "membership-interrupted";
+        Path a = Files.createDirectories(dir.resolve("a"));
+        Path b = Files.createDirectories(dir.resolve("b"));
+        Identifier repoId;
+        Identifier actorA;
+        try (Workspace wa = init(a, store)) {
+            repoId = wa.config().repoId();
+            actorA = wa.actor();
+            write(a, "one.txt", "1");
+            new Publisher(wa).publish();
+            write(a, "two.txt", "2");
+            Publisher killed = new Publisher(wa, point -> {
+                if (point.equals("after-reserve")) {
+                    throw new IllegalStateException("killed");
+                }
+            });
+            assertThrows(IllegalStateException.class, killed::publish);
+        }
+        try (Workspace wa = open(a, Corpus.PASSPHRASE)) {
+            assertTrue(new Publisher(wa).publish().published());
+            write(a, "three.txt", "3");
+            assertTrue(new Publisher(wa).publish().published());
+        }
+        connect(b, store, repoId, Corpus.PASSPHRASE).close();
+        assertEquals(
+                Set.of("one.txt", "two.txt", "three.txt"), filesOfANewcomerAfterRetiring(actorA, store, repoId, b));
+    }
+
+    @Test
+    void retirementKeepsWhatFollowsASkippedSequence() throws IOException {
+        String store = "membership-skipped";
+        Path a = Files.createDirectories(dir.resolve("a"));
+        Path b = Files.createDirectories(dir.resolve("b"));
+        Identifier repoId;
+        Identifier actorA;
+        try (Workspace wa = init(a, store)) {
+            repoId = wa.config().repoId();
+            actorA = wa.actor();
+            write(a, "one.txt", "1");
+            new Publisher(wa).publish();
+            wa.state().transaction(tx -> tx.reserve());
+            write(a, "two.txt", "2");
+            assertEquals(Optional.of(3L), new Publisher(wa).publish().seq());
+            Checkpoints checkpoints = new Checkpoints(wa);
+            checkpoints.write();
+            assertEquals(3, checkpoints.available().getFirst().commitsCovered(), "a checkpoint reaches past it too");
+        }
+        connect(b, store, repoId, Corpus.PASSPHRASE).close();
+        assertEquals(Set.of("one.txt", "two.txt"), filesOfANewcomerAfterRetiring(actorA, store, repoId, b));
+    }
+
+    @Test
+    void aDeviceThatStartedFromACheckpointRetiresAnotherWithoutLosingItsHistory() throws IOException {
+        String store = "membership-from-checkpoint";
+        Path a = Files.createDirectories(dir.resolve("a"));
+        Path b = Files.createDirectories(dir.resolve("b"));
+        Identifier repoId;
+        Identifier actorA;
+        try (Workspace wa = init(a, store)) {
+            repoId = wa.config().repoId();
+            actorA = wa.actor();
+            write(a, "one.txt", "1");
+            new Publisher(wa).publish();
+            write(a, "two.txt", "2");
+            new Publisher(wa).publish();
+            new Checkpoints(wa).write();
+            write(a, "three.txt", "3");
+            new Publisher(wa).publish();
+        }
+        try (Workspace wb = connect(b, store, repoId, Corpus.PASSPHRASE)) {
+            Indexer.PollReport poll = new Indexer(wb).poll();
+            assertTrue(poll.notes().stream().anyMatch(n -> n.startsWith("restored checkpoint")), poll.toString());
+        }
+        assertEquals(
+                Set.of("one.txt", "two.txt", "three.txt"), filesOfANewcomerAfterRetiring(actorA, store, repoId, b));
+    }
+
     @Test
     void aRetiredFolderRejoinsUnderAFreshActorAndKeepsItsUnsyncedFiles() throws IOException {
         String store = "membership-rejoin";

@@ -58,6 +58,9 @@ public final class Repairer {
     }
 
     public Report repair(boolean dryRun) throws IOException {
+        if (!dryRun) {
+            new Publisher(ws).releaseUnfrozen();
+        }
         Indexer.Index index = new Indexer(ws).snapshot();
         List<Map.Entry<RepositoryPath, Version>> broken = new ArrayList<>();
         Map<Dot, Boolean> metadataReadable = new HashMap<>();

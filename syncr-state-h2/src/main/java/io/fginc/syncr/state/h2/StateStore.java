@@ -22,7 +22,8 @@ import java.util.Optional;
  * guarantees; the ones tests pin down are:
  * <ul>
  *   <li>a second process cannot open the same root ({@link StateException.RootAlreadyOwned});</li>
- *   <li>a committed reservation survives a kill and is never handed out again;</li>
+ *   <li>a committed reservation survives a kill and is handed out again only after
+ *       {@link Outbox#release}, when nothing was sent under it;</li>
  *   <li>a database restored from an older copy is refused
  *       ({@link StateException.RolledBack}) until {@link #openRecovering} retires
  *       its actor and starts a fresh incarnation.</li>
@@ -254,7 +255,7 @@ public final class StateStore implements AutoCloseable {
         return actorKey;
     }
 
-    /** Highest sequence this store has committed for its current actor. */
+    /** Latest sequence reserved for the current actor, the ones handed back excluded. */
     public long lastReserved() {
         return lastReserved;
     }
@@ -316,11 +317,18 @@ public final class StateStore implements AutoCloseable {
         boolean commitAttempted = false;
         try {
             T result = body.run(tx);
+            long counter = tx.counter();
+            if (counter >= 0 && counter < lastReserved) {
+                // The marker is a floor: it goes down before the database does, and up after it.
+                IncarnationMarker.write(dir, new IncarnationMarker.State(actor, nonce, counter));
+            }
             commitAttempted = true;
             commitDurably();
-            if (tx.highestReservation() > lastReserved) {
-                lastReserved = tx.highestReservation();
-                IncarnationMarker.write(dir, new IncarnationMarker.State(actor, nonce, lastReserved));
+            if (counter > lastReserved) {
+                IncarnationMarker.write(dir, new IncarnationMarker.State(actor, nonce, counter));
+            }
+            if (counter >= 0) {
+                lastReserved = counter;
             }
             return result;
         } catch (SQLException | RuntimeException e) {
