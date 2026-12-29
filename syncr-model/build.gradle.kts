@@ -26,3 +26,10 @@ val noRuntimeDependencies = tasks.register<NoRuntimeDependencies>("noRuntimeDepe
 tasks.check {
     dependsOn(noRuntimeDependencies)
 }
+
+tasks.test {
+    // ReclaimModelTest keeps every state it has visited.
+    val deep = providers.environmentVariable("SYNCR_RECLAIM_DEEP").orNull == "1"
+    maxHeapSize = if (deep) "12g" else "1g"
+    inputs.property("reclaimDeep", deep)
+}
