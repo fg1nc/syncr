@@ -36,7 +36,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DynamicTest;
@@ -704,41 +703,42 @@ class CheckpointsTest {
         }
     }
 
-    @Test
-    void anInterruptedCheckpointIsFinishedWithTheSameBytes() throws IOException {
-        Path root = dir.resolve("a");
-        List<ObjectKey> seen = new ArrayList<>();
-        try (Workspace a = init("a")) {
-            publish(a, "notes.txt", "v1");
-            AtomicInteger puts = new AtomicInteger();
-            MemoryStores.intercept("checkpoints", (request, key) -> {
-                if (request != MemoryStores.Request.PUT) return;
-                seen.add(key);
-                if (puts.incrementAndGet() == 2) {
-                    throw new StorageException(FailureKind.QUOTA_EXCEEDED, "the connection is gone");
-                }
-            });
-            assertThrows(RuntimeException.class, () -> new Checkpoints(a).write());
-            assertTrue(new Checkpoints(a).available().isEmpty());
-        }
-        MemoryStores.intercept("checkpoints", MemoryStores.Interceptor.NONE);
-        try (Workspace a = Workspace.open(root, Corpus.PASSPHRASE.toCharArray(), Providers.discover())) {
-            byte[] page = a.provider().getBytes(seen.getFirst(), Corpus.SIZE.b());
-            publish(a, "notes.txt", "v2");
-            Checkpoints.Written finished = new Checkpoints(a).write().orElseThrow();
-            assertEquals(1, finished.number());
-            assertEquals(1, finished.lastSeq(), "what was prepared before the interruption");
-            assertArrayEquals(page, a.provider().getBytes(seen.getFirst(), Corpus.SIZE.b()));
-            assertEquals(
-                    Checkpoint.namespace(a.actor()),
-                    seen.getLast().namespace(),
-                    "the interrupted object was the checkpoint itself");
-            assertEquals(2, new Checkpoints(a).write().orElseThrow().lastSeq());
-            try (Workspace b = connect("b", a)) {
-                assertEquals(0, receive(b).indexed());
-                assertEquals("v2", read(b, "notes.txt"));
-            }
-        }
+    /** Interrupted before the checkpoint itself is on the storage, or right after. */
+    @TestFactory
+    Stream<DynamicTest> anInterruptedCheckpointIsFinishedWithTheSameBytes() {
+        return Stream.of(MemoryStores.Request.values())
+                .map(point -> DynamicTest.dynamicTest("at " + point, () -> {
+                    MemoryStores.forget("checkpoints");
+                    Path root = dir.resolve("interrupted-" + point);
+                    ObjectKey[] seen = new ObjectKey[2];
+                    try (Workspace a = init(root.getFileName().toString())) {
+                        publish(a, "notes.txt", "v1");
+                        String checkpoints = Checkpoint.namespace(a.actor());
+                        MemoryStores.intercept("checkpoints", (request, key) -> {
+                            if (request == MemoryStores.Request.PUT)
+                                seen[key.namespace().equals(checkpoints) ? 1 : 0] = key;
+                            if (request == point && seen[1] != null) {
+                                throw new StorageException(FailureKind.QUOTA_EXCEEDED, "no more room");
+                            }
+                        });
+                        assertThrows(RuntimeException.class, () -> new Checkpoints(a).write());
+                    }
+                    MemoryStores.intercept("checkpoints", MemoryStores.Interceptor.NONE);
+                    try (Workspace a = Workspace.open(root, Corpus.PASSPHRASE.toCharArray(), Providers.discover())) {
+                        byte[] page = a.provider().getBytes(seen[0], Corpus.SIZE.b());
+                        publish(a, "notes.txt", "v2");
+                        Checkpoints.Written finished =
+                                new Checkpoints(a).write().orElseThrow();
+                        assertEquals(1, finished.number());
+                        assertEquals(1, finished.lastSeq(), "what was prepared before the interruption");
+                        assertArrayEquals(page, a.provider().getBytes(seen[0], Corpus.SIZE.b()));
+                        assertEquals(2, new Checkpoints(a).write().orElseThrow().lastSeq());
+                        try (Workspace b = connect("reader-" + point, a)) {
+                            assertEquals(0, receive(b).indexed());
+                            assertEquals("v2", read(b, "notes.txt"));
+                        }
+                    }
+                }));
     }
 
     @Test

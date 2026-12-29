@@ -144,7 +144,7 @@ public final class Restorer {
                     directories++;
                 } else {
                     FileManifest manifest = index.manifests().get(v.id());
-                    if (manifest == null) throw new EngineException("no manifest indexed for " + v.path());
+                    if (manifest == null) throw new EngineException("the content is no longer kept: " + v.path());
                     bytes += manifest.fileLength();
                 }
             }
@@ -155,7 +155,7 @@ public final class Restorer {
         for (Version v : presented.values()) {
             FileManifest m = index.manifests().get(v.id());
             if (v.kind() == Kind.FILE && m == null) {
-                throw new EngineException("no manifest indexed for " + v.path());
+                throw new EngineException("the content is no longer kept: " + v.path());
             }
             if (m != null) {
                 for (io.fginc.syncr.format.ManifestEntry e : m.entries()) {
@@ -184,7 +184,7 @@ public final class Restorer {
             }
             FileManifest manifest = index.manifests().get(v.id());
             if (manifest == null) {
-                throw new EngineException("no manifest indexed for " + e.getKey());
+                throw new EngineException("the content is no longer kept: " + e.getKey());
             }
             Files.createDirectories(target.getParent());
             Path temp = Files.createTempFile(target.getParent(), ".syncr-restore-", ".tmp");

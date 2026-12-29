@@ -155,7 +155,7 @@ public final class Checkpoints {
         }
         Optional<AuthorHistory.Checkpoint> before = known(ws.actorId()).checkpoint();
         try {
-            long number = before.map(b -> b.number() + 1).orElseGet(this::firstNumber);
+            long number = before.isPresent() ? before.get().number() + 1 : firstNumber();
             Spool spool = spool(number);
             Optional<List<Spool.Item>> frozen = spool.read();
             if (frozen.isEmpty()) {
@@ -200,26 +200,41 @@ public final class Checkpoints {
     private Spool spool(long number) {
         return new Spool(
                 Config.stateDirectory(ws.root())
-                        .resolve("checkpoint")
+                        .resolve("checkpoints")
                         .resolve(ws.actor().encoded()),
                 number,
                 ws.retainedStore().isPresent());
     }
 
-    /** One, unless syncr 0.4 already used names under this device's identity; those are never written again. */
-    private long firstNumber() {
+    /**
+     * The number of the first checkpoint: the one being prepared if there is one, else one. Names that syncr
+     * 0.4 used under this device's identity are never written again, so it comes after those.
+     */
+    private long firstNumber() throws IOException {
         long highest = 0;
         for (long number : numbers(ws.actor())) {
             highest = Math.max(highest, number);
         }
-        if (highest > 0
-                && ws.reader()
-                        .readCheckpoint(ws.fetcher(), ws.actor(), highest)
-                        .checkpoint()
-                        .isPresent()) {
-            throw unknownRecord(new ObjectKey(Checkpoint.namespace(ws.actor()), Checkpoint.name(highest)));
+        if (highest > 0) {
+            if (spool(highest).read().isPresent()) return highest;
+            if (ws.reader()
+                    .readCheckpoint(ws.fetcher(), ws.actor(), highest)
+                    .checkpoint()
+                    .isPresent()) {
+                throw unknownRecord(new ObjectKey(Checkpoint.namespace(ws.actor()), Checkpoint.name(highest)));
+            }
         }
-        return highest + 1;
+        long number = highest + 1;
+        // The retained store can hold a checkpoint that was interrupted before it was offered to anyone.
+        while (ws.retainedStore().isPresent()
+                && ws.retainedStore()
+                        .get()
+                        .presence(new ObjectKey(Checkpoint.namespace(ws.actor()), Checkpoint.name(number)))
+                        .isPresent()
+                && spool(number).read().isEmpty()) {
+            number++;
+        }
+        return number;
     }
 
     /** A record under a name this device has yet to use was written by it, before its state went back in time. */

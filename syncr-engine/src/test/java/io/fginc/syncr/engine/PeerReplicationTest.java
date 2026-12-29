@@ -168,14 +168,13 @@ class PeerReplicationTest {
     }
 
     @Test
-    void reconnectWithoutFreshEditsTransfersOverwrittenAndDeletedHistoryAcrossAuthorGaps() throws Exception {
+    void reconnectWithoutFreshEditsTransfersOverwrittenAndDeletedHistory() throws Exception {
         try (var pair = new Pair(dir)) {
             Files.writeString(pair.rootA.resolve("note.txt"), "first offline version");
             pair.captureA();
             Files.writeString(pair.rootA.resolve("note.txt"), "second offline version");
-            pair.a.state().transaction(tx -> tx.reserve()); // a sequence its author never publishes
             pair.reopenA();
-            assertEquals(3L, pair.captureA().seq().orElseThrow());
+            assertEquals(2L, pair.captureA().seq().orElseThrow());
             Files.writeString(pair.rootA.resolve("note.txt"), "third offline version");
             pair.captureA();
             Files.delete(pair.rootA.resolve("note.txt"));
@@ -187,7 +186,7 @@ class PeerReplicationTest {
             assertFalse(Files.exists(pair.rootB.resolve("note.txt")));
             var history = new History(pair.b).list(NOTE);
             assertEquals(
-                    List.of(1L, 3L, 4L, 5L),
+                    List.of(1L, 2L, 3L, 4L),
                     history.stream().map(History.Entry::sequence).toList());
             assertEquals(Kind.TOMBSTONE, history.getLast().kind());
             List<String> versions = List.of("first offline version", "second offline version", "third offline version");

@@ -61,7 +61,9 @@ final class Repo implements java.util.concurrent.Callable<Integer> {
         }
     }
 
-    @Command(name = "checkpoints", description = "List the checkpoints on the repository, the latest of each device first.")
+    @Command(
+            name = "checkpoints",
+            description = "List the checkpoints on the repository, the latest of each device first.")
     static final class Checkpoints implements java.util.concurrent.Callable<Integer> {
         @Spec
         CommandSpec spec;
