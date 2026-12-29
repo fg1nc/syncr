@@ -12,7 +12,7 @@ struct MenuContent: View {
             Button("Allow notifications…") { model.allowNotifications() }
         }
 
-        if let error = model.actionError ?? model.lastError ?? model.stoppedNote ?? model.status?.updateNote {
+        if let error = model.message {
             Text(error)
         }
 

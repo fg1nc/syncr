@@ -20,6 +20,12 @@ enum LastRun {
     /// True when a daemon runs, or was about to run again: worth asking it to follow this version.
     static var hasDaemon: Bool { exists(pid) || exists(restart) }
 
+    /// Why the daemon did not come back as another version, while it has not.
+    static var restartNote: String? {
+        let lines = try? String(contentsOf: restart, encoding: .utf8).split(separator: "\n")
+        return lines.flatMap { $0.count > 1 ? String($0[1]) : nil }
+    }
+
     static func record(running: Bool, version: String) {
         guard running || !hasDaemon else { return }
         let line = "\(version) \(running ? "running" : "stopped")\n"

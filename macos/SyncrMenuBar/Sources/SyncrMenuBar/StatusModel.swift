@@ -259,6 +259,12 @@ final class StatusModel: ObservableObject {
         }
     }
 
+    /// The one line of explanation the menu has room for.
+    var message: String? {
+        if let message = actionError ?? lastError ?? stoppedNote { return message }
+        return status.map(\.updateNote) ?? (updating ? nil : LastRun.restartNote)
+    }
+
     var overall: OverallState {
         status?.overall ?? (updating ? .updating : lastError == nil ? .stopped : .error)
     }

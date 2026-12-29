@@ -2794,6 +2794,7 @@ public final class SyncrCli implements Runnable {
                 }
                 java.nio.file.Path dir = io.fginc.syncr.engine.Roots.ensureConfigDirectory(configDir());
                 java.nio.file.Path log = dir.resolve("daemon.log");
+                long before = java.nio.file.Files.exists(log) ? java.nio.file.Files.size(log) : 0;
                 String executable = ProcessHandle.current().info().command().orElse("java");
                 java.util.List<String> command = relaunch(
                         About.nativeImage(),
@@ -2826,7 +2827,13 @@ public final class SyncrCli implements Runnable {
                     if (!process.isAlive()) {
                         // Another start can win; its daemon serves the same folders.
                         if (io.fginc.syncr.engine.Daemon.connect(configDir()).isPresent()) continue;
-                        spec.commandLine().getErr().println("syncr daemon start: the daemon exited; see " + log);
+                        spec.commandLine()
+                                .getErr()
+                                .println("syncr daemon start: the daemon exited"
+                                        + DaemonUpdate.lastLine(log, before)
+                                                .map(line -> " (" + line + ")")
+                                                .orElse("")
+                                        + "; see " + log);
                         return Exit.FAILURE;
                     }
                     Thread.sleep(200);

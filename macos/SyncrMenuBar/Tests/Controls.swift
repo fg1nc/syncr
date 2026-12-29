@@ -82,6 +82,11 @@ struct Controls {
             try files.removeItem(at: file)
             precondition(!LastRun.staysStopped(version: "2.0.0"), leftover)
         }
+        let restart = DaemonClient.configDirectory.appendingPathComponent("daemon.update")
+        precondition(LastRun.restartNote == nil)
+        try Data("failed\nthe port is taken\n".utf8).write(to: restart)
+        precondition(LastRun.restartNote == "the port is taken")
+        try files.removeItem(at: restart)
         LastRun.record(running: false, version: "1.0.0")
         precondition(LastRun.staysStopped(version: "2.0.0") && !LastRun.staysStopped(version: "1.0.0"))
         LastRun.record(running: false, version: "2.0.0")
