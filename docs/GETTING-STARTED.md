@@ -273,7 +273,8 @@ are in [DISTRIBUTION.md](DISTRIBUTION.md#login-service).
 
 `syncr daemon pause|resume|sync|verify|repair [--folder <f>]` drive it,
 `syncr daemon stop` ends it and waits until it has closed every root, so the
-next `syncr daemon start` does not begin beside the one still shutting down. The daemon needs each folder's passphrase: it has
+next `syncr daemon start` does not begin beside the one still shutting down.
+After an upgrade the daemon [restarts by itself](DISTRIBUTION.md#what-happens-to-a-running-daemon). The daemon needs each folder's passphrase: it has
 the one you passed at `init`, and prompts for anything else when you run
 `syncr daemon run` in the foreground.
 
