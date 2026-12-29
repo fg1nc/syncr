@@ -53,9 +53,9 @@ committed root.
 
 All captured file versions, deleted versions, tombstones, unresolved conflict branches,
 their ancestry, and bootstrap/membership records remain on disk indefinitely. Checkpoints
-retain their dependencies and frozen ciphertext; repeating a checkpoint at the same
-frontier reuses the exact bytes. Checkpoint bundles are scoped by actor and sequence, so a recovered fresh actor
-can start at sequence 1 without colliding with preserved old bundles. Current membership
+retain their dependencies and frozen ciphertext; an interrupted checkpoint is finished with
+the exact bytes it had prepared. Checkpoint bundles are scoped by actor and number, so a recovered fresh actor
+can start at number 1 without colliding with preserved old bundles. Current membership
 keys can resume authenticated frozen historical-epoch work for an actor that remains
 active; rotation never re-encrypts those identities. Checkpoint adoption and peer downtime do not authorize
 removal. `Collector.run(true)` and provider deletion explicitly refuse P2P physical GC.
@@ -133,7 +133,7 @@ preserved; strict local forcing applies to P2P frozen bundles.
 historical extraction; reserve/freeze/install/catalog/notification crash hooks; sequence
 gaps; frozen identity after changing local files; quota and injected write failures;
 missing frozen/committed data; omitted dependency lines; bounded snapshot pagination;
-checkpoint repeat identity; membership rotation; conflict retention; private state,
+checkpoint without anything new; membership rotation; conflict retention; private state,
 symlink rejection and generation recovery; and short-write/no-progress behavior.
 
 `LocalCompatibilityCliTest` confirms forced backend rebuild preserves retained state.

@@ -199,8 +199,8 @@ The [P2P contract](P2P.md) defines additional state, not aliases for the provide
   retained roots is durable retry work. It counts as pending peer delivery even after
   local application succeeds. Each full poll retries in author order, requiring the
   indexed root hash, verified objects and retained ancestors. A missing cross-actor
-  parent delays the child until a later poll. Fresh hybrid clients replay commits
-  instead of using checkpoint placeholders that lack individual hashes.
+  parent delays the child until a later poll. Hybrid folders index the commits themselves
+  and not the checkpoints that cover them, which hold no hash for each commit.
 - **Peer session:** pinned mutual TLS → grant/actor checks → matching OPEN plus current-epoch
   AUTH → active exchange. Failed identity/proof is denial. A valid but outdated grant is
   restricted to encrypted epoch-control retrieval and MUST reconnect after trusted unlock.

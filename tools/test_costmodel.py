@@ -39,6 +39,13 @@ class CostModelTest(unittest.TestCase):
         self.assertEqual(7, dropbox.calls)
         self.assertGreaterEqual(dropbox.entries, 1000)
 
+    def test_each_author_has_its_own_checkpoint(self):
+        gets, pages = costmodel.bootstrap_cost(1050, checkpoint=True)
+        self.assertEqual(3, pages)
+        self.assertEqual(1 + 3 * 3 + 3 + 3 * 50, gets)
+        with self.assertRaises(ValueError):
+            costmodel.bootstrap_cost(50, checkpoint=True)
+
 
 if __name__ == "__main__":
     unittest.main()

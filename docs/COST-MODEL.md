@@ -156,33 +156,33 @@ Without a valid checkpoint, C visible commits require at least C root GETs / C×
 | 10,000 | 2.44 GiB | 9.77 GiB | 39.06 GiB |
 | 100,000 | 24.41 GiB | 97.66 GiB | 390.62 GiB |
 
-Checkpoints already exist. `Checkpoints.available()` lists every checkpoint actor and candidate, GETs every candidate root to choose one, then adoption GETs each frontier commit by exact name/hash and all selected snapshot pages (including manifest continuations). Normal discovery still lists the full commit namespace, then indexes only commits not covered. If candidates fail validation, additional reads or full replay follow. The 50-commit checkpoint trigger is an attempt threshold, not a hard upper bound on the replay tail: failures/offline writers may leave older checkpoints. GC retains three checkpoints when run; without GC candidate enumeration and reads can grow with history.
+Every device writes checkpoints of its own history, one after 50 commits. A fresh client lists the checkpoints of each author, then GETs the latest one, the one before it, the last commit it covers and all its pages (including manifest continuations). Normal discovery still lists the full commit namespace, then indexes only commits not covered. If a checkpoint is refused, the older ones of that author are tried, then its commits are replayed. The 50-commit trigger is an attempt threshold, not a hard upper bound on the replay tail: failures/offline writers may leave older checkpoints, and each author has its own tail. Checkpoints are never deleted, so their listing grows with history. Folders with direct devices replay the commits instead.
 
-For a successful first candidate, object GETs before materialization are `1 bootstrap + K candidate roots + A frontier roots + S snapshot/manifest pages + T tail roots + R tail reads`. Without a checkpoint they are `1 + C roots + R full-history reads`. ProviderFetcher has no object cache: dependency validation fetches DATA/MANIFEST objects; changeset parsing reads changeset and manifest pages, so a replayed manifest page can be fetched twice. Checkpoint size S depends on **all retained versions/manifests**, not just current heads; adopting it also creates local commit-log entries up to each frontier. Neither metadata bytes nor local rebuild work are constant.
+When the latest checkpoint of each of the A authors is valid, object GETs before materialization are `1 bootstrap + 2A checkpoint roots + A last covered commits + S snapshot/manifest pages + T tail roots + R tail reads`. Without a checkpoint they are `1 + C roots + R full-history reads`. ProviderFetcher has no object cache: dependency validation fetches DATA/MANIFEST objects; changeset parsing reads changeset and manifest pages, so a replayed manifest page can be fetched twice. Checkpoint size S depends on **all retained versions/manifests**, not just current heads, and each checkpoint is complete, not an increment; adopting it also creates one local commit-log entry per covered commit. Neither metadata bytes nor local rebuild work are constant.
 
-Illustrative complete indexing scenario at B = 1 MiB: one unique retained 2 KiB file version per commit, one DATA object and one changeset leaf per commit, no manifest continuations; all objects readable, no epoch rotation. Every replayed commit therefore costs three GETs. Compare full replay with K = 3 candidate roots, three frontier actors, and T = 50 tail commits. The checkpoint stores C−50 records with the 224-byte record assumption above. Include initial bootstrap and discovery of `meta`/`checkpoints`; exclude membership absence probes, maintenance, connection setup, post-indexing checkpoint creation and file materialization. A restored file later needs its DATA bytes again, so this is not a total end-to-end join bill.
+Illustrative complete indexing scenario at B = 1 MiB: one unique retained 2 KiB file version per commit, one DATA object and one changeset leaf per commit, no manifest continuations; all objects readable, no epoch rotation. Every replayed commit therefore costs three GETs. Compare full replay with the checkpoints of three authors and T = 50 tail commits in all. The checkpoints store C−50 records with the 224-byte record assumption above. Include initial bootstrap and discovery of `meta`/`checkpoints`; exclude membership absence probes, maintenance, connection setup, checkpoint creation and file materialization. A restored file later needs its DATA bytes again, so this is not a total end-to-end join bill.
 
 | Commits | No-checkpoint GETs / object bytes | Snapshot pages | With-checkpoint GETs / object bytes |
 | ---: | --- | ---: | --- |
-| 1,000 | 3,001 / 2.93 GiB | 1 | 158 / 158.00 MiB |
-| 10,000 | 30,001 / 29.30 GiB | 4 | 161 / 161.00 MiB |
-| 100,000 | 300,001 / 292.97 GiB | 23 | 180 / 180.00 MiB |
+| 1,000 | 3,001 / 2.93 GiB | 3 | 163 / 163.00 MiB |
+| 10,000 | 30,001 / 29.30 GiB | 3 | 163 / 163.00 MiB |
+| 100,000 | 300,001 / 292.97 GiB | 27 | 187 / 187.00 MiB |
 
 Provider comparison for the 10,000-commit scenario. Object GETs are storage API calls; SFTP/FTP file transfers need additional size/read/data-channel exchanges depending on buffering and server. Add the listed object bytes to the listing bytes for the modeled transfer; local storage has no network transfer.
 
 | Provider | No-checkpoint listing calls / operations / bytes | No-checkpoint object GETs | With-checkpoint listing calls / operations / bytes | With-checkpoint object GETs |
 | --- | --- | ---: | --- | ---: |
-| filesystem | 18 / 17 / 0 B | 30,001 | 21 / 21 / 0 B | 161 |
-| SFTP | 18 / 155 / 1.74 MiB | 30,001 | 21 / 174 / 1.74 MiB | 161 |
-| WebDAV | 18 / 18 / 3.83 MiB | 30,001 | 21 / 21 / 3.84 MiB | 161 |
-| FTP | 18 / 54 / 1.15 MiB | 30,001 | 21 / 63 / 1.15 MiB | 161 |
-| Dropbox | 18 / 18 / 2.88 MiB | 30,001 | 21 / 21 / 2.88 MiB | 161 |
+| filesystem | 18 / 17 / 0 B | 30,001 | 21 / 21 / 0 B | 163 |
+| SFTP | 18 / 155 / 1.74 MiB | 30,001 | 21 / 174 / 1.78 MiB | 163 |
+| WebDAV | 18 / 18 / 3.83 MiB | 30,001 | 21 / 21 / 3.91 MiB | 163 |
+| FTP | 18 / 54 / 1.15 MiB | 30,001 | 21 / 63 / 1.17 MiB | 163 |
+| Dropbox | 18 / 18 / 2.88 MiB | 30,001 | 21 / 21 / 2.94 MiB | 163 |
 
 A client that loses its database follows this same recovery path. Eventual listings can require repeated passes before these visible-object scenarios are complete. Checkpoints save replay GETs but never make absence evidence for deletion, and never replace repair enumeration.
 
 ## 6. Source anchors and benchmark handoff
 
-Wire arithmetic: [FORMAT.md](FORMAT.md), `WireSize`, `RecordCodec`, `DataPacker`, `ManifestPages`, `Changeset` and `Commit` in the crypto/format modules. Discovery: `Indexer.actors`, `Indexer.commitSequences`, `Indexer.changeToken`, `RemoteSync.Settings.defaults`, `Checkpoints.available/restoreIfFresh`, `RepositoryReader.dependenciesComplete` and each provider's `list` implementation. The model encodes their current policy; its tests pin boundary arithmetic and the report freshness.
+Wire arithmetic: [FORMAT.md](FORMAT.md), `WireSize`, `RecordCodec`, `DataPacker`, `ManifestPages`, `Changeset` and `Commit` in the crypto/format modules. Discovery: `Indexer.actors`, `Indexer.commitSequences`, `Indexer.changeToken`, `RemoteSync.Settings.defaults`, `Checkpoints.adoptIfFresh/adoptMissing`, `RepositoryReader.dependenciesComplete` and each provider's `list` implementation. The model encodes their current policy; its tests pin boundary arithmetic and the report freshness.
 
 Benchmark each provider family with warm and cold sessions: count actual requests, bytes, latency, server page sizes, fresh-client reads and a delayed old-bucket listing. Compare the 1 MiB default against 256 KiB/4 MiB only where the commit root fits. Keep production defaults until measurements justify a separate format/repository decision. These model results require no live provider credentials.
 

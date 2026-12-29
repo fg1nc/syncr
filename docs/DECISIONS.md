@@ -830,8 +830,14 @@ come to depend on the libraries, Maven Central can be used again under the same 
 
 ## ADR-096 — A device gives up only what it uploaded itself
 
-Status: Accepted 2026-12-29, not implemented yet. [SYN-031](security/SYN-031.md) keeps physical
+Status: Accepted 2026-12-29, implemented in part. [SYN-031](security/SYN-031.md) keeps physical
 deletion disabled until the rules below are in place and tested.
+
+In place: borrowing is refused by writers and readers, commits and checkpoints are numbered
+without gaps, an abandoned number is used again, and every device writes checkpoints of its own
+history, which online folders read in place of commits. Not yet: hybrid and direct folders
+reading a checkpoint in place of commits and passing it on, the record that ends a retired
+history, the cleaning request, and deletion itself.
 
 A repository only grows. Every commit and checkpoint is a root, so the collector finds only the
 remains of failed uploads. SYN-031 refuses deletion because no listing is a list of devices, and
@@ -922,6 +928,20 @@ membership record into a record of its own. A commit that borrows from another a
 refused. An abandoned sequence number is used again, since its commit was never sent. The
 cleaning request replaces maintenance intents and acknowledgements. These changes come before
 the format is frozen.
+
+To tell whose data a commit uses, a reader needs neither a list nor another request: the name of
+an object ends with a tag of the device that uploaded it, which only members can check.
+
+The new commits and checkpoints carry a mandatory flag instead of a new format version. A folder
+created by syncr 0.4 therefore continues in place, with nothing to create again. Its older
+commits may borrow and may miss a number, and they stay accepted; the rules hold from the first
+commit that carries the flag. A checkpoint states from which commit on its author uses only its
+own data, so that cleaning knows which versions predate the rule. A device still on 0.4 stops
+publishing in such a folder, says that it must be updated, and keeps its edits. Checkpoints that
+0.4 wrote cover several authors and are not read, since the commits they cover are still there.
+
+The last commit that a checkpoint covers stays on the storage. A device that is behind then sees
+that its author published more than it has.
 
 The cost is upload. The first edit of a large file on another device sends the whole file again,
 and the storage can hold one copy per device that edits it.
