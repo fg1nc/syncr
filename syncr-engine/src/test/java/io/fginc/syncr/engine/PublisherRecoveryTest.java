@@ -141,13 +141,13 @@ class PublisherRecoveryTest {
                     }
                     try (Workspace ws = Corpus.open(root)) {
                         assertEquals(2, ws.state().lastReserved());
-                        // Named after the last sequence, which the interrupted publication must not hold.
+                        // Covers what is published and not the number that the interrupted publication holds.
                         assertEquals(
-                                1, new Checkpoints(ws).write().orElseThrow().seq());
+                                1, new Checkpoints(ws).write().orElseThrow().lastSeq());
                         assertEquals(
                                 Optional.of(2L), new Publisher(ws).publish().seq());
                         assertEquals(
-                                2, new Checkpoints(ws).write().orElseThrow().seq());
+                                2, new Checkpoints(ws).write().orElseThrow().lastSeq());
                         assertEquals(
                                 List.of(1L, 2L),
                                 new Indexer(ws)

@@ -832,7 +832,15 @@ class PeerReplicationTest {
 
     private static void checkpointHint(Workspace ws, long sequence) {
         var checkpoint = ws.writer()
-                .writeCheckpoint(ws.config().repoId(), ws.epoch(), ws.actor(), sequence, List.of(), List.of(), 0);
+                .writeCheckpoint(
+                        ws.config().repoId(),
+                        ws.epoch(),
+                        sequence,
+                        java.util.Optional.empty(),
+                        1,
+                        Sha256.of(new byte[] {1}),
+                        List.of(),
+                        0);
         var store = ws.retainedStore().orElseThrow();
         List<RetainedStore.Ref> closure = new ArrayList<>();
         closure.add(store.presence(Workspace.BOOTSTRAP).orElseThrow());

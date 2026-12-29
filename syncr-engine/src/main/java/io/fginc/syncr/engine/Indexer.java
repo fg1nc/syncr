@@ -439,16 +439,14 @@ public final class Indexer {
         Optional<Long> from = ws.state()
                 .transaction(tx -> tx.authors().get(new ActorId(commit.actor().encoded())))
                 .ownObjectsFrom();
-        if (from.isEmpty()) return Optional.empty();
+        if (from.isEmpty() || commit.seq() <= from.get()) return Optional.empty();
         if (!commit.ownObjects()) {
-            return commit.seq() < from.get()
-                    ? Optional.empty()
-                    : Optional.of("it does not say whose data it uses, and earlier commits of the same device do");
+            return Optional.of("it does not say whose data it uses, and earlier commits of the same device do");
         }
         long before = predecessor.orElse(0L);
-        return before >= from.get() && before != commit.seq() - 1
-                ? Optional.of("it follows commit " + before + " and skips a number")
-                : Optional.empty();
+        return before == commit.seq() - 1
+                ? Optional.empty()
+                : Optional.of("it follows commit " + before + " and skips a number");
     }
 
     private Optional<ObjectFetcher> checkDependencies(RepositoryReader reader, Commit commit) {

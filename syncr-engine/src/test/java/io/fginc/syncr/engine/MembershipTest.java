@@ -249,12 +249,14 @@ class MembershipTest {
             actorA = wa.actor();
             write(a, "one.txt", "1");
             new Publisher(wa).publish();
+            Syncr04.wrote(wa, 1);
             wa.state().transaction(tx -> tx.reserve());
             write(a, "two.txt", "2");
             assertEquals(Optional.of(3L), new Publisher(wa).publish().seq());
             Checkpoints checkpoints = new Checkpoints(wa);
             checkpoints.write();
-            assertEquals(3, checkpoints.available().getFirst().commitsCovered(), "a checkpoint reaches past it too");
+            assertEquals(
+                    3, checkpoints.available().getFirst().checkpoint().lastSeq(), "a checkpoint reaches past it too");
         }
         connect(b, store, repoId, Corpus.PASSPHRASE).close();
         assertEquals(Set.of("one.txt", "two.txt"), filesOfANewcomerAfterRetiring(actorA, store, repoId, b));
