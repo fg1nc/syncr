@@ -110,6 +110,8 @@ One full commit-namespace pass that finds no unknown roots; **not the entire dae
 
 The default cheap probe interval is 5 seconds. For A known **remote** actors, Indexer.changeToken probes `commits`, `membership`, every actor directory and every latest bucket: **2 + 2A**, or eight calls for A = 3. Own actors are skipped in this probe only. Unavailable tokens can short-circuit the pass; token granularity and server collection metadata can miss a change, so probes cannot replace the full scan. With a working token, a change triggers full discovery immediately.
 
+A local commit in a folder with both direct devices and a storage is delivered at once, outside this schedule. That adds no discovery: it costs the check that the repository has not moved to a new epoch, which every publication makes, plus the reads and writes of the delivery.
+
 | Provider | One unchanged probe/wait | Estimated bytes |
 | --- | --- | ---: |
 | filesystem | 8 local stat calls | 0 network B |

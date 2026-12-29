@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
@@ -49,6 +50,7 @@ class HybridPromptDeliveryTest {
     private Path root;
     private String store;
     private Identifier repoId;
+    private final AtomicInteger published = new AtomicInteger();
 
     @BeforeEach
     void createFolder() throws IOException {
@@ -78,11 +80,16 @@ class HybridPromptDeliveryTest {
                         Providers.discover(),
                         Credentials.none())
                 .close();
-        return RootSession.start(
-                Workspace.open(root, Corpus.PASSPHRASE.toCharArray(), Providers.discover(), Credentials.none()),
-                ON_SIGNAL,
-                HOURLY,
-                RootSession.Listener.NONE);
+        return RootSession.start(open(), ON_SIGNAL, HOURLY, new RootSession.Listener() {
+            @Override
+            public void published(Workspace ws, Publisher.Outcome outcome) {
+                if (outcome.published()) published.incrementAndGet();
+            }
+        });
+    }
+
+    private Workspace open() {
+        return Workspace.open(root, Corpus.PASSPHRASE.toCharArray(), Providers.discover(), Credentials.none());
     }
 
     private static void await(String what, java.util.function.BooleanSupplier reached) throws InterruptedException {
@@ -93,8 +100,8 @@ class HybridPromptDeliveryTest {
         }
     }
 
-    private static boolean delivered(RootSession session, long commits) {
-        return session.workspace().state().lastReserved() >= commits
+    private boolean delivered(RootSession session, int commits) {
+        return published.get() >= commits
                 && session.status().backend().orElseThrow().complete();
     }
 
@@ -155,7 +162,7 @@ class HybridPromptDeliveryTest {
             Files.writeString(root.resolve("second.txt"), "two");
             await(
                     "the commit to be owed",
-                    () -> session.workspace().state().lastReserved() >= 2
+                    () -> published.get() >= 2
                             && session.status().backend().orElseThrow().detail() != null);
             assertEquals(1, session.status().backend().orElseThrow().pending());
 
@@ -168,24 +175,52 @@ class HybridPromptDeliveryTest {
     @Test
     void editsDuringAnOutageLeaveTheBackoffAlone() throws Exception {
         start(false).close();
-        try (Workspace ws = Workspace.connect(
-                        Files.createDirectories(dir.resolve("other")),
-                        "memory",
-                        Map.of("store", store),
-                        repoId,
-                        Corpus.PASSPHRASE.toCharArray(),
-                        Providers.discover());
-                RemoteSync remote = RemoteSync.start(ws, new ReentrantLock(), HOURLY, RemoteSync.Listener.NONE)) {
-            await(
-                    "the first pass",
-                    () -> remote.status().polls() == 1
-                            && remote.status().lastPoll().isAfter(Instant.EPOCH));
-            remote.fail("the storage is away");
-            remote.syncSoon();
+        ReentrantLock lock = new ReentrantLock();
+        try (Workspace ws = open();
+                RemoteSync remote = RemoteSync.start(ws, lock, HOURLY, RemoteSync.Listener.NONE)) {
+            await("the first pass", () -> remote.status().lastPoll().isAfter(Instant.EPOCH));
+            lock.lock();
+            try {
+                remote.fail("the storage is away");
+                Files.writeString(root.resolve("first.txt"), "one");
+                assertTrue(new Publisher(ws).publish().published());
+            } finally {
+                lock.unlock();
+            }
+            remote.deliverSoon();
             Thread.sleep(500);
-            assertEquals(1, remote.status().polls(), "a queued change must wait for the backoff");
+            assertEquals(1, pending(ws, lock), "a queued commit must wait for the backoff");
             remote.syncNow();
-            await("the pass a person asked for", () -> remote.status().polls() == 2);
+            await("the pass a person asked for", () -> pending(ws, lock) == 0);
+        }
+    }
+
+    private static long pending(Workspace ws, ReentrantLock lock) {
+        lock.lock();
+        try {
+            return new BackendDelivery(ws).status().pending();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** More commits than one bounded turn takes, retained while nothing was delivering. */
+    @Test
+    void aBacklogGoesUpWithTheNextLocalChange() throws Exception {
+        try (RootSession session = start(false)) {
+            await("the first pass", () -> session.status().remote().lastPoll().isAfter(Instant.EPOCH));
+            session.coordinatorLock().lock();
+            try {
+                for (int i = 0; i < 20; i++) {
+                    Files.writeString(root.resolve("file-" + i), "content " + i);
+                    assertTrue(new Publisher(session.workspace()).publish().published());
+                }
+            } finally {
+                session.coordinatorLock().unlock();
+            }
+            Files.writeString(root.resolve("last.txt"), "last");
+            await("the backlog", () -> delivered(session, 1));
+            assertEquals(1, session.status().remote().polls(), "delivery lists nothing");
         }
     }
 }

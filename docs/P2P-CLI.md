@@ -380,7 +380,7 @@ it runs".
 The folder keeps its repository, its actor and its history. The backend becomes
 a second destination for the same commits, so nothing is captured twice and no
 version changes identity. Publication retains first and delivers to the backend
-afterwards, which is what keeps the two independent: a server that is down
+right afterwards, without waiting for the next poll, which is what keeps the two independent: a server that is down
 leaves commits owed while the peer keeps receiving them, and a peer that is
 asleep does not delay the server copy. `syncr status` reports them separately,
 and a peer transfer is never counted as a published server copy.

@@ -77,6 +77,9 @@ public final class RemoteSync implements AutoCloseable {
     private volatile boolean running = true;
     private final Pause pause;
     private volatile boolean requested;
+    /** The storage is owed a local commit that should not wait for the next pass. */
+    private volatile boolean owed;
+
     volatile Indexer.PollReport discovery;
     volatile Applier.Report application;
     volatile int unfinished;
@@ -146,6 +149,10 @@ public final class RemoteSync implements AutoCloseable {
                     pull(true);
                     continue;
                 }
+                if (owed) {
+                    deliver();
+                    continue;
+                }
                 if (ws.provider().capabilities().longPoll() && failures == 0) {
                     if (longPoll()) {
                         pull(true);
@@ -160,7 +167,7 @@ public final class RemoteSync implements AutoCloseable {
                 }
                 wake.lock();
                 try {
-                    if (!requested) {
+                    if (!requested && !owed) {
                         long untilPoll =
                                 Duration.between(Instant.now(), nextPoll).toMillis();
                         long untilProbe =
@@ -206,8 +213,8 @@ public final class RemoteSync implements AutoCloseable {
 
     /**
      * Waits for the provider to report a change beneath the commits, bounded by the full interval.
-     * The provider blocks a thread of its own, so a requested pass or a stop ends this wait at once
-     * and leaves the provider's in flight for the next call.
+     * The provider blocks a thread of its own, so a requested pass, a commit to deliver or a stop
+     * ends this wait at once and leaves the provider's in flight for the next call.
      */
     private boolean longPoll() throws InterruptedException {
         detection = "long polling";
@@ -272,7 +279,7 @@ public final class RemoteSync implements AutoCloseable {
         try {
             while (!current.isDone()) {
                 long left = Duration.between(Instant.now(), nextPoll).toMillis();
-                if (!running || requested || left <= 0 || !pause.automaticAllowed()) return false;
+                if (!running || requested || owed || left <= 0 || !pause.automaticAllowed()) return false;
                 woken.await(Math.min(left, 1000), TimeUnit.MILLISECONDS);
             }
             return true;
@@ -340,6 +347,7 @@ public final class RemoteSync implements AutoCloseable {
             // publishing so that a commit reaches the backend in the same pass that created it,
             // and it is bounded, so a long backlog costs several passes rather than one long lock.
             if (BackendDelivery.applies(ws)) {
+                owed = false;
                 BackendDelivery.Status delivery = new BackendDelivery(ws).deliver();
                 if (delivery.objects() > 0 || !delivery.complete()) listener.note(delivery.detail());
             }
@@ -384,6 +392,34 @@ public final class RemoteSync implements AutoCloseable {
             fail(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
         } finally {
             lastPoll = Instant.now();
+            active = false;
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Sends what the storage is owed, without the listing a full pass starts with. It checks first
+     * that the repository has not moved on, as every publication does. Several bounded turns follow
+     * each other while they make progress, each taking the lock anew.
+     */
+    private void deliver() {
+        lock.lock();
+        try {
+            owed = false;
+            if (!running || held(true) || !BackendDelivery.applies(ws)) return;
+            active = true;
+            if (new Members(ws).refreshFence().isPresent()) {
+                requested = true; // the full pass reports it
+                return;
+            }
+            BackendDelivery backend = new BackendDelivery(ws);
+            long before = backend.status().pending();
+            BackendDelivery.Status after = backend.deliver();
+            if (after.objects() > 0 || !after.complete()) listener.note(after.detail());
+            if (!after.complete() && after.pending() < before) owed = true;
+        } catch (RuntimeException e) {
+            fail(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        } finally {
             active = false;
             lock.unlock();
         }
@@ -452,11 +488,13 @@ public final class RemoteSync implements AutoCloseable {
     }
 
     /**
-     * Polls as soon as the thread is free, for work that has just been queued for the storage. A
-     * storage that is failing keeps its backoff, so edits made during an outage do not hammer it.
+     * Delivers a commit that has just been retained as soon as the thread is free. A storage that
+     * is failing keeps its backoff, and the pass that finds it again delivers.
      */
-    void syncSoon() {
-        if (failures == 0) syncNow();
+    void deliverSoon() {
+        if (failures > 0) return;
+        owed = true;
+        signal();
     }
 
     private void signal() {

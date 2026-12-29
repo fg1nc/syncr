@@ -158,7 +158,7 @@ public final class RootSession implements AutoCloseable {
      * that commit, and the device may go to sleep before the next scheduled pass.
      */
     private void deliverSoon() {
-        if (BackendDelivery.applies(ws)) remote.syncSoon();
+        if (BackendDelivery.applies(ws)) remote.deliverSoon();
     }
 
     public interface Listener {
