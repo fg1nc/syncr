@@ -827,3 +827,115 @@ dependencies from it without an account.
 
 The cost is a longer repository declaration, and no direct support for Maven. If other projects
 come to depend on the libraries, Maven Central can be used again under the same names.
+
+## ADR-096 — A device gives up only what it uploaded itself
+
+Status: Accepted 2026-12-29, not implemented yet. [SYN-031](security/SYN-031.md) keeps physical
+deletion disabled until the rules below are in place and tested.
+
+A repository only grows. Every commit and checkpoint is a root, so the collector finds only the
+remains of failed uploads. SYN-031 refuses deletion because no listing is a list of devices, and
+because neither a delay nor the agreement of the devices one can see stops an unseen device from
+publishing.
+
+This decision removes the need for that list. **Only the device that uploaded an object decides
+that it is no longer needed.** It alone knows its unfinished publications, and one lock on its
+folder orders its publications and its cleaning. An object that a device cannot account for is
+never deleted.
+
+### Rules
+
+1. **Borrowing.** A commit reuses the objects of its own author only, from a version whose
+   content that author still keeps. No other device can then depend on an object its owner gives
+   up.
+2. **Checkpoint.** A checkpoint describes the history of one author, up to one of its commits.
+   It keeps the record of every version (path, parents, vector, digest) and the manifest of
+   those whose content is kept. It replaces the commits it covers, so ancestry, conflicts and
+   deletions stay provable for a device that returns after years, without any change to the
+   merge rules.
+3. **What can be given up.** Content that a newer version has replaced for longer than the
+   retention period, provided a current version that descends from it has been read back in
+   full. Current versions, both sides of a conflict and the records of deletions always stay.
+4. **Order.** Index, look for a new epoch by its name, decide, write the checkpoint, read it
+   back, then delete. The checkpoint comes first, so an interruption leaves objects behind and
+   nothing else.
+5. **Identity.** Checkpoints and commits of an author are numbered without gaps. Before it
+   publishes, writes a checkpoint or resumes deleting, a device looks for its next numbers by
+   name. A record it does not remember means that its state was rolled back: it stops and takes
+   a new identity. The root of every checkpoint therefore stays on the storage.
+6. **Retired devices.** A retirement first opens the new epoch, then asks for the retired
+   device's next commits and checkpoints by name until there are none, and only then records
+   where its history ends. A checkpoint that covers more is refused. Any member may then write
+   the checkpoint of the retired device and clean up after it. Until that end is recorded,
+   nobody cleans.
+
+### The objections of SYN-031
+
+| Case | Answer |
+| --- | --- |
+| No reliable list of devices | None is needed. Each device answers for its own objects |
+| Objects uploaded before a first commit | Nobody else can account for them, so nobody deletes them |
+| Device offline with pending edits | It borrows only from itself. Its parents' records are still there, so its edit merges or conflicts as usual |
+| Device retired in the meantime | It finds the new epoch by name and stops. What landed before is inside the recorded end of its history |
+| Two devices clean at once | They delete different objects, or the same ones of a retired device |
+| Interrupted at any point | The checkpoint is complete before the first deletion. Repeating a deletion is harmless |
+| Listing that hides or delays records | A device that misses a record waits for it. It never deletes because something is absent |
+| Rolled-back device | It finds its own later records by name before it acts |
+| Exact names hidden as well | Not covered together with a rollback or a retirement. A storage that lies about names can also destroy its data |
+
+### What is freed
+
+At the default object size, publishing one small edit costs three objects of 1 MiB: data,
+changeset and commit. The checkpoint replaces the last two, so cleaning frees about two thirds
+of the cost of small edits while keeping every version. The retention period then frees the
+content of older versions. An object that packs several files goes only when none of them is
+kept.
+
+Not freed: remains of a device that lost its state before it published, history of a lost device
+until it is retired, checkpoint roots, and version records. Re-creation remains the way to
+reclaim those.
+
+### What a person sees
+
+"Keep everything" stays the default and deletes nothing. The other choices keep replaced content
+for 30 days, 90 days or 1 year. Cleaning is started by hand, with a preview that separates the
+space freed without losing a version, the space freed by giving up versions older than the chosen
+period, and the space that waits for other devices, each by name. One request serves every
+device: it is a signed record, and each device cleans its own history when it reads it, after its
+own checks.
+
+### Refusals
+
+| Situation | Behavior |
+| --- | --- |
+| Storage without deletion (S3 and Google Drive adapters today) | Refuse, and offer re-creation |
+| Exact names not visible at once (Google Drive searches for them; a folder that another program synchronizes) | Refuse where the adapter knows. Everywhere else, wait 24 hours after a retirement, which is a precaution and not a proof |
+| Retired device on a storage that can overwrite a name (FTP) | Refuse to clean up after it, because two retirements could replace each other |
+| Unfinished publication, commit waiting or refused, damaged current version, new epoch, re-created repository | Refuse until it is settled |
+| Folder with direct devices | Refuse to delete until retained stores apply the same checkpoints. Such a device already reads them, passes them on and does not deliver covered commits again |
+
+### Format
+
+Checkpoints cover one author and gain a subject, a number and versions without content. Their
+names become `checkpoints/<actor>/<number>`. The end of a retired history moves out of the
+membership record into a record of its own. A commit that borrows from another author is
+refused. An abandoned sequence number is used again, since its commit was never sent. The
+cleaning request replaces maintenance intents and acknowledgements. These changes come before
+the format is frozen.
+
+The cost is upload. The first edit of a large file on another device sends the whole file again,
+and the storage can hold one copy per device that edits it.
+
+| Alternative | Why not |
+| --- | --- |
+| Wait for a delay or for agreements | A commit prepared after the agreement loses its objects. A perfect list of devices does not change that |
+| Open a new epoch for each cleaning | Every device must republish pending work, and a commit already accepted by one member can end up outside |
+| Declare which objects are borrowed | The declaration can arrive as late as the commit |
+| Drop the records of old versions | Readers could no longer prove that one version replaced another |
+
+`ReclaimModelTest` explores every order of steps in small scopes, the largest of which have
+three devices, four commits or three checkpoints, with a retirement, a restored backup or both.
+It finds no loss, and finds one as soon as any of the rules on borrowing, order, epoch, end of
+history or identity is removed. It models one path and one retirement, and trusts reads by exact
+name. It does not model two running copies of one device, two simultaneous retirements, direct
+devices, or the implementation.
