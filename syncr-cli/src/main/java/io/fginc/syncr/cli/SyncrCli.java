@@ -2337,6 +2337,7 @@ public final class SyncrCli implements Runnable {
                 Daemon.Run.class,
                 Daemon.Start.class,
                 Daemon.Stop.class,
+                Daemon.Update.class,
                 Daemon.Pause.class,
                 Daemon.Resume.class,
                 Daemon.SyncNow.class,
@@ -2359,7 +2360,7 @@ public final class SyncrCli implements Runnable {
         public Integer call() {
             throw new CommandLine.ParameterException(
                     spec.commandLine(),
-                    "Missing required subcommand: run, start, stop, pause, resume, sync, verify, verify-full, repair, add, remove, list, login, install or uninstall");
+                    "Missing required subcommand: run, start, stop, update, pause, resume, sync, verify, verify-full, repair, add, remove, list, login, install or uninstall");
         }
 
         static java.nio.file.Path configDir() {
@@ -2375,6 +2376,8 @@ public final class SyncrCli implements Runnable {
                         .getErr()
                         .println("syncr " + command
                                 + ": no daemon is running for this user (start one with 'syncr daemon start')");
+                DaemonUpdate.note(configDir())
+                        .ifPresent(note -> spec.commandLine().getErr().println("  " + note));
             }
             return client;
         }
@@ -2598,6 +2601,12 @@ public final class SyncrCli implements Runnable {
                 java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
                 java.util.concurrent.atomic.AtomicReference<io.fginc.syncr.engine.Daemon> ref =
                         new java.util.concurrent.atomic.AtomicReference<>();
+                java.util.concurrent.atomic.AtomicInteger exit = new java.util.concurrent.atomic.AtomicInteger(Exit.OK);
+                java.util.Optional<ProgramWatch> watch = LoginService.supported() && About.nativeImage()
+                        ? LoginService.executable()
+                                .map(program -> new ProgramWatch(program, About.version(), ProgramWatch::versionOf))
+                        : java.util.Optional.empty();
+                io.fginc.syncr.engine.Daemon.programVersion(About.version());
                 Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                     io.fginc.syncr.engine.Daemon d = ref.get();
                     if (d != null) {
@@ -2638,13 +2647,101 @@ public final class SyncrCli implements Runnable {
                                 "  no roots registered yet: 'syncr init' and 'syncr connect' register folders, or use 'syncr daemon add'");
                     }
                     out.flush();
+                    DaemonUpdate.clear(configDir());
+                    watch.ifPresent(w -> Thread.ofVirtual().start(() -> follow(w, daemon, out, exit)));
                     daemon.awaitStop();
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } finally {
                     closed.countDown();
                 }
-                return Exit.OK;
+                return exit.get();
+            }
+
+            /**
+             * Hands over to the version that replaced this program, for as long as the daemon runs.
+             * The next version does it with {@code daemon update}; a daemon that is launchd's own
+             * process ends with a failure status instead, which is what has launchd start it again.
+             */
+            private void follow(
+                    ProgramWatch watch,
+                    io.fginc.syncr.engine.Daemon daemon,
+                    java.io.PrintWriter out,
+                    java.util.concurrent.atomic.AtomicInteger exit) {
+                Path program = watch.program();
+                while (daemon.running()) {
+                    try {
+                        Thread.sleep(ProgramWatch.INTERVAL);
+                        switch (watch.look()) {
+                            case SAME -> {}
+                            case GONE -> {
+                                out.println(program + " was removed; closing the daemon that ran from it");
+                                out.flush();
+                                daemon.stop();
+                            }
+                            case BROKEN ->
+                                tell(
+                                        daemon,
+                                        out,
+                                        program + " was replaced, but the new one does not run; the daemon stays on"
+                                                + " syncr " + About.version());
+                            case REPLACED -> replaced(program, daemon, out, exit);
+                        }
+                    } catch (InterruptedException stopped) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    } catch (java.io.IOException | RuntimeException failure) {
+                        tell(daemon, out, "cannot restart as the installed version: " + failure.getMessage());
+                    }
+                }
+            }
+
+            private static void replaced(
+                    Path program,
+                    io.fginc.syncr.engine.Daemon daemon,
+                    java.io.PrintWriter out,
+                    java.util.concurrent.atomic.AtomicInteger exit)
+                    throws java.io.IOException, InterruptedException {
+                String version = ProgramWatch.versionOf(program).orElse("");
+                var self = DaemonUpdate.running(configDir());
+                if (version.isEmpty() || self.isEmpty()) {
+                    tell(daemon, out, program + " was replaced; restart the daemon to run the new version");
+                    return;
+                }
+                var decision = DaemonUpdate.decide(program, version, self.get());
+                if (decision.verdict() != DaemonUpdate.Verdict.REPLACE) {
+                    tell(daemon, out, decision.why());
+                    return;
+                }
+                out.println(decision.why());
+                out.flush();
+                if (self.get().job().isPresent()) {
+                    DaemonUpdate.restarting(configDir(), version, self.get().job());
+                    exit.set(Exit.RESTART);
+                    daemon.stop();
+                    return;
+                }
+                java.nio.file.Path log = configDir().resolve("daemon.log");
+                long before = java.nio.file.Files.exists(log) ? java.nio.file.Files.size(log) : 0;
+                Process update = new ProcessBuilder(program.toString(), "daemon", "update")
+                        .redirectErrorStream(true)
+                        .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()))
+                        .start();
+                update.getOutputStream().close();
+                if (update.waitFor() != Exit.OK) {
+                    tell(
+                            daemon,
+                            out,
+                            "syncr " + version + " is installed, but the daemon still runs syncr " + About.version()
+                                    + ": "
+                                    + DaemonUpdate.lastLine(log, before).orElse("the restart failed"));
+                }
+            }
+
+            private static void tell(io.fginc.syncr.engine.Daemon daemon, java.io.PrintWriter out, String note) {
+                daemon.updateNote(note);
+                out.println(note);
+                out.flush();
             }
         }
 
@@ -2697,6 +2794,7 @@ public final class SyncrCli implements Runnable {
                 }
                 java.nio.file.Path dir = io.fginc.syncr.engine.Roots.ensureConfigDirectory(configDir());
                 java.nio.file.Path log = dir.resolve("daemon.log");
+                long before = java.nio.file.Files.exists(log) ? java.nio.file.Files.size(log) : 0;
                 String executable = ProcessHandle.current().info().command().orElse("java");
                 java.util.List<String> command = relaunch(
                         About.nativeImage(),
@@ -2727,7 +2825,15 @@ public final class SyncrCli implements Runnable {
                         return Exit.OK;
                     }
                     if (!process.isAlive()) {
-                        spec.commandLine().getErr().println("syncr daemon start: the daemon exited; see " + log);
+                        // Another start can win; its daemon serves the same folders.
+                        if (io.fginc.syncr.engine.Daemon.connect(configDir()).isPresent()) continue;
+                        spec.commandLine()
+                                .getErr()
+                                .println("syncr daemon start: the daemon exited"
+                                        + DaemonUpdate.lastLine(log, before)
+                                                .map(line -> " (" + line + ")")
+                                                .orElse("")
+                                        + "; see " + log);
                         return Exit.FAILURE;
                     }
                     Thread.sleep(200);
@@ -2900,6 +3006,33 @@ public final class SyncrCli implements Runnable {
                         .println("removed " + LoginService.plist()
                                 + "; folders, repositories and configuration are untouched");
                 return Exit.OK;
+            }
+        }
+
+        @Command(
+                name = "update",
+                description =
+                        "Restart the running daemon as this version, once this syncr replaced the one it runs. Does nothing when no daemon runs, when it already runs this version, or when it belongs to another installation.")
+        static final class Update implements java.util.concurrent.Callable<Integer> {
+            @Spec
+            CommandSpec spec;
+
+            @Override
+            public Integer call() throws java.io.IOException, InterruptedException {
+                java.util.Optional<Path> executable = LoginService.executable();
+                if (!LoginService.supported() || !About.nativeImage() || executable.isEmpty()) {
+                    spec.commandLine()
+                            .getErr()
+                            .println("syncr daemon update: only the native macOS program; run 'syncr daemon stop',"
+                                    + " then 'syncr daemon start'");
+                    return Exit.FAILURE;
+                }
+                return new DaemonUpdate(
+                                configDir().toAbsolutePath(),
+                                executable.get(),
+                                spec.commandLine().getOut(),
+                                spec.commandLine().getErr())
+                        .run();
             }
         }
 

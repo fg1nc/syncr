@@ -32,7 +32,8 @@ would be the same file on a case-insensitive volume.
 ## What happens when you open it
 
 1. **A daemon is already running** — nothing is started. The icon simply
-   reports what that daemon is doing.
+   reports what that daemon is doing. One exception: a daemon that this app
+   started as another version [restarts as the installed one](../../docs/DISTRIBUTION.md#what-happens-to-a-running-daemon).
 2. **No daemon** — one is started, with the syncr inside the app.
 3. **No syncr command on this machine either** — `~/.local/bin/syncr` is linked
    to the one inside the app first, so the `syncr …` lines throughout the
@@ -44,7 +45,8 @@ replacing it silently would be a poor surprise; the menu says so instead and
 leaves it alone.
 
 **Stop Syncr** stays stopped: nothing restarts it until you ask, or until the
-app is opened again.
+app is opened again. The first launch after an upgrade does not count, because
+Homebrew reopens the app by itself.
 
 **Quit menu bar icon** removes only the icon. The daemon keeps syncing, including when you started it from the terminal. **Stop Syncr** stops synchronization. Choose **Start at login** to select Off, Background only, or Background and icon. The local web interface has the same setting.
 
@@ -79,7 +81,7 @@ light and dark menu bars. A badge gives the state by its shape, and VoiceOver re
 | State | Badge |
 | --- | --- |
 | Watching folders | none |
-| Delivery pending or opening folders | clock |
+| Delivery pending, opening folders or restarting as a new version | clock |
 | No folders | plus |
 | Scan only | minus |
 | Syncing | three dots |

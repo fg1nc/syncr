@@ -10,6 +10,8 @@ struct DaemonStatus: Decodable {
     let unopened: [Unopened]?
     let ui: Ui?
     let notices: [String]?
+    /// Why the daemon still runs an earlier version than the one installed.
+    let updateNote: String?
 
     struct Root: Decodable, Identifiable {
         let root: String
@@ -105,7 +107,7 @@ enum RootState {
 
 /// What the menu bar icon says at a glance, worst-first across every folder.
 enum OverallState {
-    case stopped, error, conflict, syncing, paused, watching, opening, empty, pending, idle
+    case stopped, error, conflict, syncing, paused, watching, opening, empty, pending, idle, updating
 
     /// The drawing of this state: icons/menu/<glyph>.svg, bundled as menu-<glyph>.png.
     var glyph: String {
@@ -116,7 +118,7 @@ enum OverallState {
         case .syncing: return "syncing"
         case .paused: return "paused"
         case .watching: return "watching"
-        case .opening, .pending: return "pending"
+        case .opening, .pending, .updating: return "pending"
         case .empty: return "empty"
         case .idle: return "idle"
         }
@@ -134,6 +136,7 @@ enum OverallState {
         case .empty: return "No folders yet"
         case .pending: return "Delivery pending"
         case .idle: return "Some folders are scan-only"
+        case .updating: return "Restarting as the new version…"
         }
     }
 }

@@ -9,5 +9,11 @@ public final class Exit {
     /** The command exists in the plan but its milestone has not shipped. */
     public static final int NOT_YET_IMPLEMENTED = 3;
 
+    /**
+     * A daemon run by launchd closed so that launchd starts the version installed in its place.
+     * launchd starts a job again only after a status other than 0.
+     */
+    public static final int RESTART = 75;
+
     private Exit() {}
 }

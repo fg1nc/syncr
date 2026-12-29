@@ -531,7 +531,9 @@ class ConflictCopyEditsTest {
     @Test
     void aConflictIsResolvedRightAfterAnInterruptedPublication() throws IOException {
         conflict(1);
-        VersionId keep = sourceOf(copies(b).getFirst());
+        Path copy = copies(b).getFirst();
+        VersionId keep = sourceOf(copy);
+        String kept = Files.readString(copy);
         long before = lastSequence(b);
         write(b.resolve("other.txt"), "unrelated");
         try (Workspace ws = Corpus.open(b)) {
@@ -547,7 +549,7 @@ class ConflictCopyEditsTest {
         }
         assertEquals(before + 1, lastSequence(b));
         assertTrue(publish(b).published(), "the unrelated file follows");
-        assertConverged("from device 0");
+        assertConverged(kept);
     }
 
     /** The refused reservation is one transaction, so a folder that met it carries nothing of it into the next run. */

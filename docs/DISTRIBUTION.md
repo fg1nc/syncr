@@ -64,8 +64,13 @@ syncr --version    # reports "[native]"
 ```
 
 `brew upgrade syncr` replaces the executable and leaves configuration, credentials,
-repositories and synchronized files in place. `brew uninstall syncr` removes only the
-package; those user files stay. After uninstall, `~/.config/syncr`, `~/.local/share/syncr`
+repositories and synchronized files in place. A running daemon
+[restarts as the new version](#what-happens-to-a-running-daemon). After upgrading from 0.4.1 or
+earlier, run `syncr daemon update` once: those daemons do not notice an upgrade.
+
+Run `syncr daemon stop`, and `syncr daemon uninstall` if you use the login service, before
+`brew uninstall syncr`. A daemon left running closes by itself ten minutes after its program is gone.
+Uninstalling removes only the package; user files stay. After uninstall, `~/.config/syncr`, `~/.local/share/syncr`
 and folder `.syncr` directories are untouched.
 
 ## Homebrew (macOS menu bar app)
@@ -89,11 +94,53 @@ Homebrew applies its normal quarantine checks. Check the release notes for
 Apple notarization before opening the app. A successful download does not
 guarantee that macOS will launch an unnotarized build.
 
-For a cask upgrade, choose **Stop Syncr**, quit the icon and run `brew upgrade --cask syncr-app`.
-Versions up to 0.4.1 are called `SyncrMenuBar.app`. Homebrew removes that app and installs `Syncr.app`.
-Open it once: it [takes over the login choice and the command link](#from-syncrmenubarapp-to-syncrapp).
+To upgrade, run:
+
+```sh
+brew upgrade --cask syncr-app
+```
+
+Homebrew quits the icon, installs the new app and opens it again if it was open. The daemon
+[restarts as the new version](#what-happens-to-a-running-daemon). Homebrew does this since 5.1.12.
+Earlier versions replace the app under the open icon: quit the icon and open Syncr again.
+`brew upgrade --no-quit` does the same on purpose.
+
+**Once, from 0.4.1 or earlier:** those versions are called `SyncrMenuBar.app` and do not close on
+upgrade. After `brew upgrade --cask syncr-app`, choose **Quit menu bar icon** in the old icon and open
+Syncr from Applications. It restarts the daemon as the new version and
+[takes over the login choice and the command link](#from-syncrmenubarapp-to-syncrapp).
+
 For removal, first turn off login and remove the app's own command link from its menu.
 Stop syncing, quit the icon and run `brew uninstall --cask syncr-app`. User files stay in place.
+
+## What happens to a running daemon
+
+On macOS, the daemon of the native app or command follows the program that started it:
+
+1. The daemon notices within about ten seconds that another version stands at its path, and checks
+   that it runs. Opening the app checks at once.
+2. The daemon stops as `syncr daemon stop` does: it closes its folders itself and is never killed.
+   A transfer in progress continues after the restart. A slow stop is waited for, up to ten minutes.
+3. The new version starts with the same options. A daemon run by the login service is started again
+   by launchd.
+
+What you stopped or paused stays that way. A paused folder stays paused. If you stopped Syncr, the
+first launch of a new version of the app leaves it stopped.
+
+These daemons keep running the earlier version, and `syncr status` and the menu say so:
+
+- one started in a terminal with `syncr daemon run`, because it may hold a passphrase you typed there:
+  stop it and run it again;
+- one that belongs to a launchd job of your own.
+
+The app and the command each update only their own daemon. When the app shows a daemon that the Homebrew
+command started, that daemon changes with `brew upgrade syncr`.
+
+If the new version does not start, `syncr status` and the menu give the reason. `syncr daemon update`
+asks for the restart by hand and does nothing when there is nothing to change. A new app that macOS has
+yet to let you open is not started by the daemon. Open the app to approve it.
+
+On other systems and with the portable packages, stop the daemon before you upgrade.
 
 ## Windows app (native)
 
@@ -141,7 +188,8 @@ or `Syncr` folder into its final location before opening it. Keep the profile, m
 folders and repository outside this location. Homebrew users should use the cask commands above.
 
 1. Back up your data as described in [Data locations and upgrades](#data-locations-and-upgrades).
-   Stop syncing and quit the icon. Check `syncr status --all` for a stopped daemon.
+   Quit the icon. On Windows, stop syncing too and check `syncr status --all` for a stopped daemon.
+   On a Mac the daemon can stay on: it restarts as the new version.
 2. Extract the verified ZIP to a separate directory on the same volume. Rename the existing
    application or folder to keep a backup. Move the replacement into the original path so
    the command, login entry and shortcuts keep working. Avoid merging two sets of files.
@@ -167,9 +215,9 @@ the test package. Compatibility with a historical release requires its actual ar
 Versions up to 0.4.1 are called `SyncrMenuBar.app`. Copying `Syncr.app` from a disk image or a
 ZIP leaves the old app beside it, and running both shows two icons for the same daemon:
 
-1. Choose **Stop syncr** and **Quit menu bar icon** in the old app.
+1. Choose **Quit menu bar icon** in the old app.
 2. Copy `Syncr.app` into the same folder and move `SyncrMenuBar.app` out of it.
-3. Open `Syncr.app`. It points the **Start at login** choice and the `~/.local/bin/syncr` link of the
+3. Open `Syncr.app`. It restarts the daemon of the old app as the new version. It points the **Start at login** choice and the `~/.local/bin/syncr` link of the
    old app at itself. It does this only when the old app was in the same folder and is no longer there.
 
 Folders, settings and the bundle identifier do not change. macOS can ask again to allow notifications.
@@ -508,6 +556,8 @@ written into the definition rather than left to the environment: a launchd job i
 login shell, so an `XDG_CONFIG_HOME` exported by a shell profile would not reach it.
 
 A crash is restarted; `syncr daemon stop` is not, so a deliberate stop stays stopped.
+The definition names the command as you ran it. For a Homebrew install that is the link in Homebrew's
+`bin` directory, which stays valid across `brew upgrade` and `brew cleanup`.
 Startup output that precedes the daemon's own log goes to `<config>/launchd.log`.
 
 This needs a single executable to name, so it works for the native binary and refuses for

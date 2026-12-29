@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import zipfile
@@ -39,6 +40,40 @@ def move(source: Path, target: Path) -> None:
             if not WINDOWS or time.monotonic() >= deadline:
                 raise
             time.sleep(0.2)
+
+
+def follow(run, replace) -> None:
+    """Replace the app under a running daemon, which has to come back as the new version."""
+
+    def daemon(version: str) -> dict:
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            status = json.loads(run("status", "--all", "--json", required=False) or "{}")
+            if status.get("roots") and status.get("version", version) == version:
+                return status
+            time.sleep(0.2)
+        raise AssertionError(f"the daemon does not run {version}")
+
+    def installed() -> str:
+        return run("--version").split()[1]
+
+    try:
+        run("daemon", "start", "--no-ui")
+        before = installed()
+        old = daemon(before)
+        run("daemon", "pause")
+        replace()
+        if installed() == before:
+            print("SKIP the running daemon: both builds are", before)
+            return
+        run("daemon", "update")
+        new = daemon(installed())
+        if new["pid"] == old["pid"] or "version" not in new or not new["roots"][0]["paused"]:
+            raise AssertionError(f"expected another daemon with its folder still paused: {new}")
+        run("daemon", "resume")
+    finally:
+        run("daemon", "stop", required=False)
+    print("PASS the running daemon followed the replacement", new["version"])
 
 
 def exercise(base: Path, archive: Path, previous: Path | None) -> None:
@@ -116,6 +151,10 @@ def exercise(base: Path, archive: Path, previous: Path | None) -> None:
     if snapshot() != before or tree_hashes(active) != old:
         raise AssertionError("rollback changed data or failed to restore the prior build")
     check("rollback")
+    if previous and sys.platform == "darwin":
+        follow(run, lambda: (move(active, backup), move(candidate, active)))
+        move(active, candidate)
+        move(backup, active)
     before = snapshot()
     move(active, backup)
     shutil.rmtree(backup)

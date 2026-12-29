@@ -237,6 +237,80 @@ final class LoginService {
         }
     }
 
+    /** The launchd job whose own process this is, not one of its children; empty for any other process. */
+    static Optional<String> job(long pid) {
+        if (!supported()) return Optional.empty();
+        try {
+            if (jobPid(launchctl("print", domain() + "/" + LABEL))
+                    .filter(p -> p == pid)
+                    .isPresent()) return Optional.of(LABEL);
+        } catch (IOException notLoaded) {
+            // It can still be a job somebody defined under another label.
+        }
+        try {
+            return listed(launchctl("list"), pid);
+        } catch (IOException unavailable) {
+            return Optional.empty();
+        }
+    }
+
+    /** The process in what {@code launchctl print} says of a job, while it has one. */
+    static Optional<Long> jobPid(String printed) {
+        var line = java.util.regex.Pattern.compile("(?m)^\\s*pid = (\\d+)$").matcher(printed);
+        return line.find() ? Optional.of(Long.parseLong(line.group(1))) : Optional.empty();
+    }
+
+    /** The label of a process in what {@code launchctl list} prints: pid, last status and label. */
+    static Optional<String> listed(String jobs, long pid) {
+        return jobs.lines()
+                .map(line -> line.trim().split("\\s+", 3))
+                .filter(job -> job.length == 3 && job[0].equals(Long.toString(pid)))
+                .map(job -> job[2])
+                .findFirst();
+    }
+
+    /**
+     * Has launchd start this service's daemon again after a clean stop.
+     *
+     * @param ran the program the loaded job was running. When it is not {@code executable}, launchd
+     *     still holds a definition that names it, and loads the current one instead.
+     * @return false when there is no definition left that starts the daemon, so launchd cannot
+     */
+    static boolean restart(Path executable, Path config, Path ran) throws IOException {
+        if (executable.equals(ran)) {
+            String job = domain() + "/" + LABEL;
+            try {
+                launchctl("kickstart", job);
+            } catch (IOException refused) {
+                // launchd can have started it by itself in the meantime.
+                if (jobPid(launchctl("print", job)).isEmpty()) throw refused;
+            }
+            return true;
+        }
+        Optional<String> program = installedProgram();
+        if (loaded()) launchctl("bootout", domain() + "/" + LABEL);
+        if (program.isEmpty() || program.get().endsWith("/SyncrMenuBar")) return false;
+        if (!program.get().equals(executable.toString())) {
+            if (!DaemonUpdate.sameInstallation(executable, Path.of(program.get()))) return false;
+            install(executable, config);
+        }
+        // bootout answers before launchd has let the label go, and until then bootstrap is refused.
+        for (int attempt = 1; ; attempt++) {
+            try {
+                launchctl("bootstrap", domain(), plist().toString());
+                return true;
+            } catch (IOException busy) {
+                if (attempt == 10) throw busy;
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw busy;
+                }
+            }
+        }
+    }
+
     static void uninstall() throws IOException {
         if (loaded()) {
             launchctl("bootout", domain() + "/" + LABEL);

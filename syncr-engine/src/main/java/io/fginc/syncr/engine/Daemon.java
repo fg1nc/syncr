@@ -134,6 +134,8 @@ public final class Daemon implements AutoCloseable {
     private io.fginc.syncr.engine.peer.Discovery discovery;
 
     private volatile List<String> secretWarnings = List.of();
+    private static volatile String programVersion = "";
+    private volatile String updateNote;
     private volatile boolean running = true;
     private final Thread acceptor;
 
@@ -338,6 +340,19 @@ public final class Daemon implements AutoCloseable {
     /** The session hosting {@code root}, if any. */
     public Optional<RootSession> session(Path root) {
         return Optional.ofNullable(sessions.get(Roots.canonical(root)));
+    }
+
+    /**
+     * The version this process reports in its status. Set it before {@link #start}: a caller that
+     * finds no version there takes the daemon for one that must be replaced.
+     */
+    public static void programVersion(String version) {
+        programVersion = version;
+    }
+
+    /** What the person has to know about a new version this daemon could not move to; null clears it. */
+    public void updateNote(String note) {
+        updateNote = note;
     }
 
     /** Asks the daemon to stop, as the control channel's {@code stop} does. */
@@ -2216,9 +2231,12 @@ public final class Daemon implements AutoCloseable {
         }
         List<String> out = new ArrayList<>();
         out.add("OK");
+        String note = updateNote;
         if (json) {
             StringBuilder sb = new StringBuilder();
             sb.append("{\"pid\":").append(ProcessHandle.current().pid());
+            if (!programVersion.isEmpty()) sb.append(",\"version\":").append(quote(programVersion));
+            if (note != null) sb.append(",\"updateNote\":").append(quote(note));
             sb.append(",\"started\":\"").append(started).append('"');
             // The text form has always said "opening N more". A caller reading JSON could not tell
             // a daemon that hosts nothing from one that has not opened its roots yet, and start
@@ -2342,7 +2360,8 @@ public final class Daemon implements AutoCloseable {
         if (target == null)
             out.add("daemon pid " + ProcessHandle.current().pid() + ", up since " + started
                     + (opening > 0 ? ", opening " + opening + " more" : "") + ", " + sessions.size()
-                    + " roots");
+                    + " roots" + (programVersion.isEmpty() ? "" : ", version " + programVersion));
+        if (target == null && note != null) out.add(note);
         if (target == null) out.addAll(secretWarnings);
         for (RootSession s : selected) {
             RootSession.Status st = s.status();
