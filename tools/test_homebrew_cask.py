@@ -31,8 +31,10 @@ class HomebrewCaskTest(unittest.TestCase):
         self.assertNotIn("using:", text)
 
     def test_cask_installs_the_bundle_and_needs_ventura(self):
-        text = homebrew_cask.render("0.1.0", self.arm)
-        self.assertIn('app "SyncrMenuBar.app"', text)
+        text = homebrew_cask.render("0.4.2", self.arm)
+        self.assertIn('  app "Syncr.app"', text)
+        # A cask that names a bundle its archive does not hold cannot install.
+        self.assertIn('  app "SyncrMenuBar.app"', homebrew_cask.render("0.4.1", self.arm))
         # macOS 13 is what MenuBarExtra needs; a cask that installs on 12
         # would put an app there that cannot launch.
         self.assertIn('depends_on macos: :ventura', text)
@@ -83,7 +85,7 @@ class HomebrewCaskTest(unittest.TestCase):
     @unittest.skipIf(WINDOWS, "POSIX mode bits; the archive is built and consumed on macOS")
     def test_app_archive_carries_the_bundle_and_the_executables(self):
         archive = Path(self.temp.name) / "syncr-0.1.0-macos-aarch64-app.zip"
-        app = Path(self.temp.name) / "SyncrMenuBar.app" / "Contents" / "MacOS"
+        app = Path(self.temp.name) / "Syncr.app" / "Contents" / "MacOS"
         app.mkdir(parents=True)
         (app.parent / "Info.plist").write_text("<plist/>", encoding="utf-8")
         for name in ("SyncrMenuBar", "syncr"):
@@ -92,15 +94,15 @@ class HomebrewCaskTest(unittest.TestCase):
             binary.chmod(0o755)
         root = Path(self.temp.name)
         with zipfile.ZipFile(archive, "w") as bundle:
-            for path in sorted((root / "SyncrMenuBar.app").rglob("*")):
+            for path in sorted((root / "Syncr.app").rglob("*")):
                 bundle.write(path, arcname=str(path.relative_to(root)))
         with zipfile.ZipFile(archive) as bundle:
             names = bundle.namelist()
-        # The bundle has to sit at the archive root for `app "SyncrMenuBar.app"`
+        # The bundle has to sit at the archive root for `app "Syncr.app"`
         # to find it, and the syncr inside it is the point of the whole thing.
-        self.assertTrue(all(name.startswith("SyncrMenuBar.app/") for name in names))
-        self.assertIn("SyncrMenuBar.app/Contents/MacOS/syncr", names)
-        self.assertIn("SyncrMenuBar.app/Contents/Info.plist", names)
+        self.assertTrue(all(name.startswith("Syncr.app/") for name in names))
+        self.assertIn("Syncr.app/Contents/MacOS/syncr", names)
+        self.assertIn("Syncr.app/Contents/Info.plist", names)
 
 
 if __name__ == "__main__":

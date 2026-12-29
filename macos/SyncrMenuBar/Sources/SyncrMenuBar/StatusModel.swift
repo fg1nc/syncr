@@ -70,7 +70,9 @@ final class StatusModel: ObservableObject {
     /// can land before the scene observes it — which leaves the timer unstarted
     /// and the icon permanently claiming the daemon is down.
     init() {
-        startup()
+        // Keep what was set up before the bundle was renamed: the login choice and the command.
+        startup(SyncrBinary.formerLoginMode())
+        if SyncrBinary.isBundled && SyncrBinary.isCLIFormerSelf { installCLI() }
         start()
     }
 
@@ -99,7 +101,7 @@ final class StatusModel: ObservableObject {
     }
 
     /// Set once the launch-time start has been tried, or as soon as somebody
-    /// chooses **Stop syncr**. Without it the poll would start a daemon again
+    /// chooses **Stop Syncr**. Without it the poll would start a daemon again
     /// three seconds after every deliberate stop, which would make that menu
     /// item look broken.
     private var handledLaunchStart = false

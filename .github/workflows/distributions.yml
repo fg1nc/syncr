@@ -464,14 +464,14 @@ jobs:
           SYNCR_SIGN_IDENTITY: 'syncr-deliberately-missing-identity'
         run: |
           cd macos/SyncrMenuBar
-          shasum -a 256 build/SyncrMenuBar.app/Contents/MacOS/* build/*-app.zip > "$RUNNER_TEMP/before.sha256"
+          shasum -a 256 build/Syncr.app/Contents/MacOS/* build/*-app.zip > "$RUNNER_TEMP/before.sha256"
           if ./build-app.sh release --archive --prebuilt-cli --require-developer-id; then
             echo "Unexpected success with an absent identity" >&2
             exit 1
           fi
           shasum -a 256 -c "$RUNNER_TEMP/before.sha256"
       - name: Exercise menu controls with the web UI on and off
-        run: macos/SyncrMenuBar/test-controls.sh macos/SyncrMenuBar/build/SyncrMenuBar.app/Contents/MacOS/syncr
+        run: macos/SyncrMenuBar/test-controls.sh macos/SyncrMenuBar/build/Syncr.app/Contents/MacOS/syncr
       - name: Smoke-test the app bundle
         env:
           PYTHONUTF8: '1'
@@ -497,8 +497,8 @@ jobs:
           image="macos/SyncrMenuBar/build/syncr-$SYNCR_RELEASE_VERSION-macos-aarch64.dmg"
           hdiutil attach -quiet -readonly -nobrowse -mountpoint "$stage/image" "$image"
           trap 'hdiutil detach -quiet "$stage/image"' EXIT
-          app="$stage/SyncrMenuBar.app"
-          ditto "$stage/image/SyncrMenuBar.app" "$app"
+          app="$stage/Syncr.app"
+          ditto "$stage/image/Syncr.app" "$app"
           codesign --verify --deep --strict "$app"
           "$app/Contents/MacOS/syncr" --version
       - name: Homebrew formula and cask style

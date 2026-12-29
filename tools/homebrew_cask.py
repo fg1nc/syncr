@@ -26,6 +26,12 @@ DOWNLOAD = "https://github.com/fg1nc/syncr/releases/download/v{version}/{archive
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
+def bundle(version: str) -> str:
+    """The app inside a version's archive, which is what the cask has to name."""
+    released = tuple(map(int, version.split(".")))
+    return "SyncrMenuBar.app" if released <= (0, 4, 1) else "Syncr.app"
+
+
 def render(version: str, arm64_sha: str) -> str:
     if not syncr_version.SEMVER.fullmatch(version):
         raise ValueError(f"unsupported version: {version}")
@@ -37,18 +43,18 @@ def render(version: str, arm64_sha: str) -> str:
   sha256 "{arm64_sha}"
 
   url "{DOWNLOAD.format(version=version, archive=archive)}"
-  name "syncr"
+  name "Syncr"
   desc "Menu bar app for syncr, with the native command inside it"
   homepage "https://github.com/fg1nc/syncr"
 
   depends_on arch: :arm64
   depends_on macos: :ventura
 
-  app "SyncrMenuBar.app"
+  app "{bundle(version)}"
 
   caveats <<~EOS
     Opening the app starts syncing. Quit menu bar icon leaves syncing
-    active. Choose Stop syncr before an upgrade or removal.
+    active. Choose Stop Syncr before an upgrade or removal.
 
     Check the release notes for Apple notarisation before opening a
     downloaded app. The archive checksum alone cannot confirm it.

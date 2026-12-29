@@ -13,7 +13,7 @@ and the daemon, which the others assume.
 
 ## From the desktop
 
-Install the [desktop package](DISTRIBUTION.md#install-and-run) or the macOS menu bar app. Open Syncr, choose **Open Syncr** or **Open syncr UI** from its icon and select **Add a folder**. Choose the folder, then where its copy goes, then a passphrase. Leave Syncr running on both devices for peer sync.
+Install the [desktop package](DISTRIBUTION.md#install-and-run) or the macOS menu bar app. Open Syncr, choose **Open Syncr** from its icon and select **Add a folder**. Choose the folder, then where its copy goes, then a passphrase. Leave Syncr running on both devices for peer sync.
 
 - **Settings → Start when I sign in** offers No, In the background, or With an icon where an icon is installed. It takes effect the next time you sign in. The browser stays closed until you open it.
 - Closing the page or quitting the icon leaves the daemon running. Choose **Settings → Stop syncr** to stop it. Use the launcher or icon to start again.

@@ -3,7 +3,7 @@ cask "syncr-app" do
   sha256 "5ad773749ac332885271c49e91f4bafcfaa77e69f06035e32fcd39d632fb77ca"
 
   url "https://github.com/fg1nc/syncr/releases/download/v0.4.1/syncr-0.4.1-macos-aarch64-app.zip"
-  name "syncr"
+  name "Syncr"
   desc "Menu bar app for syncr, with the native command inside it"
   homepage "https://github.com/fg1nc/syncr"
 
@@ -14,7 +14,7 @@ cask "syncr-app" do
 
   caveats <<~EOS
     Opening the app starts syncing. Quit menu bar icon leaves syncing
-    active. Choose Stop syncr before an upgrade or removal.
+    active. Choose Stop Syncr before an upgrade or removal.
 
     Check the release notes for Apple notarisation before opening a
     downloaded app. The archive checksum alone cannot confirm it.

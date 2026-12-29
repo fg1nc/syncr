@@ -3,7 +3,7 @@
 set -eu
 umask 077
 here=$(cd "$(dirname "$0")" && pwd -P)
-bin="${SYNCR_TEST_APP:-$here/build/SyncrMenuBar.app}/Contents/MacOS"
+bin="${SYNCR_TEST_APP:-$here/build/Syncr.app}/Contents/MacOS"
 exe="$bin/syncr"
 test -x "$exe" && test -x "$bin/SyncrMenuBar" || { echo "Build the native app first."; exit 1; }
 agent=io.fginc.syncr

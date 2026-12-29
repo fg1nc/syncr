@@ -97,6 +97,34 @@ enum SyncrBinary {
         return try? run(["--version"]).split(separator: "\n").first.map(String.init) ?? ""
     }
 
+    // MARK: - Following the app when its bundle is renamed
+
+    /// True when `path` ran from an app that stood beside this one under another
+    /// name and is gone, such as `/Applications/SyncrMenuBar.app` for a
+    /// `/Applications/Syncr.app`. A program that still exists, or that lived in
+    /// another folder or on another volume, belongs to somebody else.
+    static func isFormerSelf(_ path: String, bundle: URL = Bundle.main.bundleURL) -> Bool {
+        // Resolve the folder, which exists. Foundation spells the path of a missing file differently.
+        func folder(of app: URL) -> String { app.deletingLastPathComponent().resolvingSymlinksInPath().path }
+        let program = URL(fileURLWithPath: path)
+        let macOS = program.deletingLastPathComponent()
+        let former = macOS.deletingLastPathComponent().deletingLastPathComponent()
+        return bundle.pathExtension == "app" && former.pathExtension == "app"
+            && macOS.path == former.path + "/Contents/MacOS"
+            && ["SyncrMenuBar", "syncr"].contains(program.lastPathComponent)
+            && folder(of: former) == folder(of: bundle)
+            && !FileManager.default.fileExists(atPath: former.path)
+    }
+
+    /// The login choice to write again because it names a former self, or nil
+    /// when the login item is absent, valid or not this app's.
+    static func formerLoginMode() -> String? {
+        let plist = URL(fileURLWithPath: home).appendingPathComponent("Library/LaunchAgents/io.fginc.syncr.plist")
+        guard let agent = NSDictionary(contentsOf: plist),
+              let program = (agent["ProgramArguments"] as? [String])?.first, isFormerSelf(program) else { return nil }
+        return program.hasSuffix("/SyncrMenuBar") ? "desktop" : "background"
+    }
+
     // MARK: - The `syncr` command on the PATH
 
     /// Where the repository's own installers put it, so an app-installed
@@ -119,6 +147,12 @@ enum SyncrBinary {
         return URL(fileURLWithPath: target).standardizedFileURL == bundled.standardizedFileURL
     }
 
+    /// True when `~/.local/bin/syncr` is a link this app made under a former name.
+    static var isCLIFormerSelf: Bool {
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: cliLink.path) else { return false }
+        return isFormerSelf(target)
+    }
+
     /// Links the bundled binary onto the PATH. A symlink rather than a copy,
     /// so the command follows the app when it updates instead of silently
     /// staying at the version that was current the day it was installed.
@@ -133,6 +167,7 @@ enum SyncrBinary {
         try files.createDirectory(at: cliDirectory, withIntermediateDirectories: true)
 
         if isCLIInstalled { return "already installed at \(cliLink.path)" }
+        if isCLIFormerSelf { try files.removeItem(at: cliLink) }
         if files.fileExists(atPath: cliLink.path)
             || (try? files.destinationOfSymbolicLink(atPath: cliLink.path)) != nil {
             throw Failure.failed("\(cliLink.path) already exists and was not put there by this app; "

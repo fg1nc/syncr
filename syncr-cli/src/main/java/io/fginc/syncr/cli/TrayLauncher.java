@@ -22,8 +22,8 @@ final class TrayLauncher implements java.util.concurrent.Callable<Integer> {
             var binary = LoginService.executable()
                     .map(exe -> exe.resolveSibling("SyncrMenuBar"))
                     .filter(Files::isExecutable)
-                    .orElse(Path.of("/Applications/SyncrMenuBar.app/Contents/MacOS/SyncrMenuBar"));
-            if (!Files.isExecutable(binary)) throw new IOException("Install SyncrMenuBar.app to use the menu bar");
+                    .orElse(Path.of("/Applications/Syncr.app/Contents/MacOS/SyncrMenuBar"));
+            if (!Files.isExecutable(binary)) throw new IOException("Install Syncr.app to use the menu bar");
             new ProcessBuilder(
                             "open",
                             binary.getParent().getParent().getParent().toString(),

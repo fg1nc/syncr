@@ -123,7 +123,7 @@ enum OverallState {
 
     var summary: String {
         switch self {
-        case .stopped: return "syncr is not running"
+        case .stopped: return "Syncr is not running"
         case .error: return "A folder needs attention"
         case .conflict: return "Conflicts to settle"
         case .syncing: return "Syncing…"

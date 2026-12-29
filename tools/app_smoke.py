@@ -22,15 +22,15 @@ from pathlib import Path
 
 import native_notices
 
-BUNDLE = "SyncrMenuBar.app"
+BUNDLE = "Syncr.app"
 
 
-def extract(archive: Path, destination: Path) -> Path:
-    with zipfile.ZipFile(archive) as bundle:
-        names = bundle.namelist()
-    stray = sorted({name.split("/")[0] for name in names} - {BUNDLE})
+def extract(archive: Path, destination: Path, bundle: str = BUNDLE) -> Path:
+    with zipfile.ZipFile(archive) as contents:
+        names = contents.namelist()
+    stray = sorted({name.split("/")[0] for name in names} - {bundle})
     if stray:
-        raise ValueError(f"archive must hold only {BUNDLE}, also found {stray}")
+        raise ValueError(f"archive must hold only {bundle}, also found {stray}")
     # ditto, not zipfile.extractall: the latter drops the permission bits and
     # the symlinks, so the extracted app would not run and the signature check
     # below would fail for a reason that has nothing to do with the build.
@@ -40,9 +40,9 @@ def extract(archive: Path, destination: Path) -> Path:
         check=True,
         capture_output=True,
     )
-    app = destination / BUNDLE
+    app = destination / bundle
     if not app.is_dir():
-        raise ValueError(f"{archive} did not extract to {BUNDLE}")
+        raise ValueError(f"{archive} did not extract to {bundle}")
     return app
 
 

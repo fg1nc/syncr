@@ -51,6 +51,20 @@ struct Controls {
             precondition(actual == target)
             try files.removeItem(at: SyncrBinary.cliLink)
         }
+        // A renamed app follows its own login item and command, and nobody else's.
+        let apps = files.temporaryDirectory.appendingPathComponent("syncr-\(UUID().uuidString)")
+        defer { try? files.removeItem(at: apps) }
+        let app = apps.appendingPathComponent("Syncr.app")
+        let inside = "/Contents/MacOS/"
+        for (program, expected) in [("SyncrMenuBar.app" + inside + "SyncrMenuBar", true), ("SyncrMenuBar.app" + inside + "syncr", true),
+                                    ("Other.app" + inside + "other", false), ("elsewhere/SyncrMenuBar.app" + inside + "syncr", false),
+                                    ("bin/syncr", false)] {
+            precondition(SyncrBinary.isFormerSelf(apps.path + "/" + program, bundle: app) == expected, program)
+        }
+        precondition(!SyncrBinary.isFormerSelf(apps.path + "/SyncrMenuBar.app" + inside + "syncr", bundle: apps))
+        try files.createDirectory(at: apps.appendingPathComponent("SyncrMenuBar.app"), withIntermediateDirectories: true)
+        precondition(!SyncrBinary.isFormerSelf(apps.path + "/SyncrMenuBar.app" + inside + "syncr", bundle: app))
+        precondition(SyncrBinary.formerLoginMode() == nil)
         _ = try SyncrBinary.installCLI()
         _ = try SyncrBinary.installCLI()
         precondition(SyncrBinary.isCLIInstalled)
