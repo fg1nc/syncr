@@ -20,7 +20,7 @@ class Unreachable extends Error {}
 async function request(url, options) {
   let reply;
   try { reply = await fetch(url, { credentials: 'same-origin', mode: 'same-origin', redirect: 'error', ...options }); }
-  catch (e) { throw new Unreachable('syncr does not answer. It may be stopped.'); }
+  catch (e) { throw new Unreachable('Syncr does not answer. It may be stopped.'); }
   let data;
   try { data = await reply.json(); }
   catch (e) { throw new Error(reply.statusText || 'Unexpected reply'); }
@@ -44,7 +44,7 @@ function post(url, params) {
 function must(reply) {
   const failed = (reply.roots || []).filter(r => r.result && r.result.startsWith('failed:'));
   if (failed.length) throw new Error(failed.map(r => baseName(r.root) + ': ' + r.result.slice(8)).join(', '));
-  if (reply.ok === false) throw new Error(reply.error || (reply.lines || []).join(' ') || 'syncr refused');
+  if (reply.ok === false) throw new Error(reply.error || (reply.lines || []).join(' ') || 'Syncr refused');
   return reply;
 }
 

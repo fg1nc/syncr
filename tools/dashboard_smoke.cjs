@@ -68,13 +68,13 @@ async function device(browser, name) {
       await page.goto(link);
       assert.equal((await page.request.get(link)).status(), 403);
     } catch { throw Error('Could not sign in with a single-use link'); }
-    await page.getByRole('heading', { name: 'Welcome to syncr' }).waitFor();
+    await page.getByRole('heading', { name: 'Welcome to Syncr' }).waitFor();
     assert.ok(!page.url().includes('?'));
     assert.ok(!(await page.context().cookies()).some(c => c.name.startsWith('syncr_')));
   }
   await signIn();
   await page.reload();
-  await page.getByRole('heading', { name: 'Welcome to syncr' }).waitFor();
+  await page.getByRole('heading', { name: 'Welcome to Syncr' }).waitFor();
   if (name === 'alpha') {
     const other = await page.context().newPage();
     await other.goto(fs.readFileSync(path.join(config, 'ui.url'), 'utf8').trim());
@@ -493,12 +493,12 @@ async function health(page) {
   await main(page).locator('.attention').getByText(/needs a choice/).waitFor();
   await page.unroute(pattern);
   await page.route(pattern, route => route.abort());
-  await page.getByText('syncr is stopped', { exact: true }).waitFor();
+  await page.getByText('Syncr is stopped', { exact: true }).waitFor();
   assert.equal(await metrics.count(), 0);
   await page.unroute(pattern);
   await page.unroute('**/api/conflicts?*');
   await page.reload();
-  await page.getByRole('heading', { name: 'Welcome to syncr' }).waitFor();
+  await page.getByRole('heading', { name: 'Welcome to Syncr' }).waitFor();
   console.log('Passed mixed health, priority, progress and stopped daemon');
 }
 

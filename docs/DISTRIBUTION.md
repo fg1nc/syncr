@@ -105,11 +105,11 @@ and open `SyncrTray.exe`. It starts the daemon. Windows 10 or 11, x86-64.
 - **Start when I sign in** registers a task for the current user, under the name the
   portable package uses, so that only one of the two starts.
 - **Use the syncr command in a terminal** adds the folder to the user's PATH, or removes it.
-- **Quit the icon** leaves the daemon running. **Stop syncr** stops it.
+- **Quit the icon** leaves the daemon running. **Stop Syncr** stops it.
 
 To update, follow the ZIP procedure below. To remove the app,
 first choose **Start when I sign in → No** and turn the terminal command off.
-Choose **Stop syncr**, then **Quit the icon**, and delete the app folder.
+Choose **Stop Syncr**, then **Quit the icon**, and delete the app folder.
 User files stay in place. The default build is unsigned and SmartScreen may warn on first use.
 
 Build it on Windows with the C++ build tools of Visual Studio 2022 and `GRAALVM_HOME` set to

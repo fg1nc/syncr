@@ -87,7 +87,7 @@ exec "$base/versions/$version/bin/syncr" "$@"
 SHIM
 chmod 700 "$install_home/bin/.syncr-new"
 mv -f "$install_home/bin/.syncr-new" "$install_home/bin/syncr"
-for helper in service.sh service.ps1; do
+for helper in service.sh service.ps1 syncr.png; do
     [ ! -f "$destination/$helper" ] || cp "$destination/$helper" "$install_home/$helper"
 done
 [ ! -f "$install_home/service.sh" ] || chmod 700 "$install_home/service.sh"
@@ -124,7 +124,7 @@ Type=Application
 Name=Syncr
 Comment=Synchronize folders
 Exec="$executable" tray
-Icon=folder-sync
+Icon=$install_home/syncr.png
 Terminal=false
 Categories=Utility;
 DESKTOP

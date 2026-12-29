@@ -2,7 +2,6 @@ package io.fginc.syncr.cli;
 
 import io.fginc.syncr.engine.Daemon;
 import io.fginc.syncr.engine.Roots;
-import java.awt.Color;
 import java.awt.EventQueue;
 import java.awt.Menu;
 import java.awt.MenuItem;
@@ -21,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 /** Portable desktop client. All blocking operations run off the event thread. */
 public final class DesktopTray {
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
-    private final TrayIcon icon = new TrayIcon(image(Color.GRAY), "Syncr");
+    private final TrayIcon icon = new TrayIcon(image("stopped", side()), "Syncr");
     private final MenuItem state = new MenuItem("Connecting…");
     private final MenuItem toggle = new MenuItem("Start syncing");
     private final Menu login = new Menu("Start at login");
@@ -154,31 +153,31 @@ public final class DesktopTray {
         folderActions.forEach(item -> item.setEnabled(available && active && !message.equals("No folders")));
         toggle.setLabel(active ? "Stop syncing" : "Start syncing");
         icon.setToolTip("Syncr · " + message);
-        icon.setImage(image(
-                switch (message) {
-                    case "Stopped", "No folders" -> Color.GRAY;
-                    case "Watching" -> new Color(0x16956B);
-                    case "Syncing", "Opening folders" -> new Color(0x3674DF);
-                    default -> new Color(0xD97706);
-                }));
+        icon.setImage(image(drawing(message), side()));
     }
 
-    private static BufferedImage image(Color color) {
-        var result = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
-        var g = result.createGraphics();
+    private static int side() {
+        return SystemTray.getSystemTray().getTrayIconSize().height;
+    }
+
+    /** The image of a state in icons/tray, at the first available size that fills a tray of the given side. */
+    static BufferedImage image(String state, int side) {
+        int size = side <= 16 ? 16 : side <= 24 ? 24 : side <= 32 ? 32 : 48;
         try {
-            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(color);
-            g.fillOval(0, 0, 32, 32);
-            g.setColor(Color.WHITE);
-            g.setStroke(new java.awt.BasicStroke(3));
-            g.drawArc(7, 7, 18, 18, 15, 140);
-            g.drawArc(7, 7, 18, 18, 195, 140);
-            g.fillPolygon(new int[] {4, 5, 13}, new int[] {6, 16, 12}, 3);
-            g.fillPolygon(new int[] {28, 27, 19}, new int[] {26, 16, 20}, 3);
-        } finally {
-            g.dispose();
+            return javax.imageio.ImageIO.read(DesktopTray.class.getResource("tray-" + state + "-" + size + ".png"));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
         }
-        return result;
+    }
+
+    /** The drawing for what the daemon answers to {@code tray-status}. */
+    static String drawing(String message) {
+        return switch (message) {
+            case "Watching" -> "watching";
+            case "Syncing", "Opening folders" -> "syncing";
+            case "Paused" -> "paused";
+            case "Stopped", "No folders" -> "stopped";
+            default -> "attention";
+        };
     }
 }

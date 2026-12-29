@@ -142,7 +142,7 @@ function needs() {
   for (const f of folders()) {
     const name = nameOf(f.root);
     if (f.closed) {
-      list.push({ key: 'closed ' + f.root, icon: 'files', title: "syncr can't open " + name, help: f.reason, verb: 'Fix', run: () => go('syncs', { sel: f.root }) });
+      list.push({ key: 'closed ' + f.root, icon: 'files', title: "Syncr can't open " + name, help: f.reason, verb: 'Fix', run: () => go('syncs', { sel: f.root }) });
       continue;
     }
     if (f.lowSpace) list.push({ key: 'space ' + f.root, icon: 'syncs', title: name + ' is low on space',
@@ -163,7 +163,7 @@ function needs() {
       const passphrase = fenced(f) && local() && !f.peerHosted;
       list.push({
         key: 'copy ' + f.root, icon: 'syncs', help: failure(f), verb: passphrase ? 'Enter it' : 'Try again',
-        title: fenced(f) ? name + ' needs its new passphrase' : f.peerHosted ? "syncr can't reach the other device of " + name : "syncr can't reach the copy of " + name,
+        title: fenced(f) ? name + ' needs its new passphrase' : f.peerHosted ? "Syncr can't reach the other device of " + name : "Syncr can't reach the copy of " + name,
         run: () => passphrase ? changePassphrase(f) : syncNow(f.root)
       });
     }
@@ -254,7 +254,7 @@ async function act(run, done) {
   refresh();
 }
 
-/** The operations that only the computer running syncr may ask for. */
+/** The operations that only the computer running Syncr may ask for. */
 async function admin(folder, action, params) {
   const repository = folder.repository || (await post('/api/local/admin', { action: 'identify', root: folder.root })).repository;
   return post('/api/local/admin', { action, root: folder.root, repository, ...params });
@@ -556,7 +556,7 @@ function changePassphrase(f, action = 'passphrase') {
   const moved = action === 'switch';
   return ask({
     title: moved ? 'Follow the move of ' + nameOf(f.root) : 'Update the passphrase of ' + nameOf(f.root), ok: moved ? 'Switch' : 'Update', fields: twice(),
-    body: el('p', {}, moved ? 'Another device moved this folder to a new repository. Enter the passphrase chosen there.' : 'Use this after the passphrase was changed on another device. syncr checks it before keeping it.'),
+    body: el('p', {}, moved ? 'Another device moved this folder to a new repository. Enter the passphrase chosen there.' : 'Use this after the passphrase was changed on another device. Syncr checks it before keeping it.'),
     run: async v => { const said = await report(f, action, { passphrase: v.passphrase }); refresh(); return said; }
   });
 }
@@ -613,7 +613,7 @@ function syncDetails() {
       local() || f.peerHosted ? page('Share with another device', 'share') : '',
       local() && !f.peerHosted ? [item('Save a recovery kit', () => saveKit(f)), item('Update the passphrase', () => changePassphrase(f))] : '',
       page('Advanced', 'advanced'), stop),
-    local() ? '' : el('p', { class: 'small muted' }, 'Some options are only on the computer that runs syncr.')];
+    local() ? '' : el('p', { class: 'small muted' }, 'Some options are only on the computer that runs Syncr.')];
 }
 
 // --- the pages of one folder ------------------------------------------------------------------------------
@@ -681,7 +681,7 @@ function rulesForm(f, data) {
 }
 
 const shareSteps = steps => el('div', { class: 'stack column' }, steps.map(([title, ...body], i) => el('div', { class: 'stack tight' }, el('h2', {}, (i + 1) + '. ' + title), body)));
-const joinStep = () => ['On the other device', el('p', {}, 'Open syncr, choose ', el('b', {}, 'Add a folder'), ', then ', el('b', {}, 'Join a folder from another device'), '.')];
+const joinStep = () => ['On the other device', el('p', {}, 'Open Syncr, choose ', el('b', {}, 'Add a folder'), ', then ', el('b', {}, 'Join a folder from another device'), '.')];
 const passphraseStep = () => ['Send the passphrase another way', el('p', { class: 'muted' }, 'For example by phone. Anyone with both the invite and the passphrase can read this folder.')];
 
 function shareStorage(f) {
@@ -717,7 +717,7 @@ function nearbyOffer(f, offers) {
     title: 'Offer ' + nameOf(f.root) + ' nearby', ok: 'Offer it',
     fields: [field('Name', input('label', { value: baseName(f.root), required: true }), 'Anyone on this network can read it.'),
       field('For', el('select', { name: 'seconds' }, [['300', '5 minutes'], ['900', '15 minutes'], ['3600', '1 hour']].map(([value, text]) => el('option', { value }, text)))),
-      field('Passphrase', input('passphrase', { type: 'password' }), 'Leave it empty to use the one syncr already has.')],
+      field('Passphrase', input('passphrase', { type: 'password' }), 'Leave it empty to use the one Syncr already has.')],
     run: async v => {
       must(await post('/api/peer/offer', { root: f.root, label: v.label.trim(), seconds: v.seconds, ...(v.passphrase ? { passphrase: v.passphrase } : {}) }));
       refresh();
@@ -745,7 +745,7 @@ async function check(full, root) {
 function repair(f) {
   return ask({
     title: 'Repair the copy?', ok: 'Repair',
-    body: el('p', {}, 'syncr sends again, from this computer, the current files that are missing or damaged in the copy. Older damaged versions stay as they are.'),
+    body: el('p', {}, 'Syncr sends again, from this computer, the current files that are missing or damaged in the copy. Older damaged versions stay as they are.'),
     run: async () => {
       const reply = await post('/api/roots/repair', { root: f.root });
       refresh();
@@ -806,7 +806,7 @@ async function editSyncPolicy(f) {
 
 function advanced(f) {
   const op = (title, help, verb, run) => option(title, help, button(verb, run));
-  const tell = (title, action) => ask({ title, ok: 'Show', body: el('p', {}, 'syncr reads the history of this folder. It changes nothing.'), run: () => report(f, action) });
+  const tell = (title, action) => ask({ title, ok: 'Show', body: el('p', {}, 'Syncr reads the history of this folder. It changes nothing.'), run: () => report(f, action) });
   const list = [section('Check'), op('Quick check', 'Compares your files with what the copy says it holds.', 'Check', () => check(false, f.root)),
     op('Full check', 'Downloads the copy and compares every byte. It can take long.', 'Check', () => check(true, f.root)),
     op('Repair the copy', 'Sends again what is missing or damaged.', 'Repair…', () => repair(f)),
@@ -814,12 +814,12 @@ function advanced(f) {
       title: 'Find a deleted file', ok: 'Show its versions', fields: field('Where it was in the folder', input('path', { required: true, placeholder: 'docs/notes.txt' })),
       run: async v => {
         const path = v.path.trim().replace(/\\/g, '/');
-        if (!(await get('/api/history', { root: f.root, path })).versions.length) throw new Error('syncr knows no file with this name.');
+        if (!(await get('/api/history', { root: f.root, path })).versions.length) throw new Error('Syncr knows no file with this name.');
         openFile(f.root, path);
       }
     }))];
-  if (!local()) return el('div', { class: 'column' }, list, el('p', { class: 'small muted' }, 'The other options are only on the computer that runs syncr.'));
-  const absolute = 'Write the full path, on the computer that runs syncr.';
+  if (!local()) return el('div', { class: 'column' }, list, el('p', { class: 'small muted' }, 'The other options are only on the computer that runs Syncr.'));
+  const absolute = 'Write the full path, on the computer that runs Syncr.';
   list.push(
     op('Copy a past version', 'Preview changes before copying into an empty folder.', 'Choose time…', () => snapshotCopy(f)),
     op('Copy everything to an empty folder', 'This folder and its history stay as they are.', 'Copy…', () => ask({
@@ -894,7 +894,7 @@ async function addStorage(f) {
   kind.onchange = () => rest.replaceChildren(...list.find(b => b.id === kind.value).fields.filter(x => !x.secret).map(x => providerField(x)));
   kind.onchange();
   ask({
-    title: 'Add a storage', ok: 'Add', fields: [field('Where', kind), rest, field('Credentials file', input('credentials'), 'Only if the storage needs a password. The file is on the computer that runs syncr.')],
+    title: 'Add a storage', ok: 'Add', fields: [field('Where', kind), rest, field('Credentials file', input('credentials'), 'Only if the storage needs a password. The file is on the computer that runs Syncr.')],
     run: async v => { const said = await report(f, 'backend', v); refresh(); return said; }
   });
 }
@@ -904,7 +904,7 @@ async function addStorage(f) {
 PAGES.needs = () => {
   const list = needs();
   return [head('Needs you'), list.length ? list.map(n => option(n.title, n.help, button(n.verb, n.run), n.icon, n.key))
-    : el('p', { class: 'muted' }, 'Nothing to do. syncr tells you here when it needs an answer.')];
+    : el('p', { class: 'muted' }, 'Nothing to do. Syncr tells you here when it needs an answer.')];
 };
 
 function reviewBatch({ root, id, direction }) {
@@ -950,7 +950,7 @@ PAGES.devices = () => {
       return el('button', { type: 'button', class: 'row' + (route.sel === sel ? ' chosen' : ''), 'data-key': m.id, 'aria-expanded': String(route.sel === sel), onclick: () => select(sel) },
         name('Another device', 'Id ' + m.id.slice(0, 6)), f.peer ? badge([f.peer.connection === 'connected' ? 'ok' : 'off', linkOf(f.peer)]) : el('span'));
     })))))
-      : el('p', { class: 'muted' }, 'The list of devices is only on the computer that runs syncr.')];
+      : el('p', { class: 'muted' }, 'The list of devices is only on the computer that runs Syncr.')];
 };
 
 function deviceDetails() {
@@ -974,23 +974,23 @@ PAGES.settings = () => {
   const published = cache.get('config')?.data?.saved.origins.join(', '), build = status.ui.build;
   const built = build.commit && 'Commit ' + build.commit + (build.committed ? ', ' + new Date(build.committed).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '');
   const stop = () => ask({
-    title: 'Stop syncr?', ok: 'Stop syncr', danger: true, body: el('p', {}, 'Nothing syncs until you start it again. Your files stay where they are.'),
+    title: 'Stop Syncr?', ok: 'Stop Syncr', danger: true, body: el('p', {}, 'Nothing syncs until you start it again. Your files stay where they are.'),
     run: async () => { await post('/api/stop'); misses = 2; draw(); }
   });
   return [head('Settings'), section('This computer'),
     local() ? option('Start when I sign in', 'It takes effect the next time you sign in.', answer('startup', startup))
-      : option('Signed in from another device', 'syncr keeps running when you sign out.', el('form', { method: 'post', action: '/logout' }, el('button', { class: 'btn' }, 'Sign out'))),
-    ...(local() ? [option('This browser tab', 'Signing out leaves syncr running.', button('Sign out', () => act(async () => {
+      : option('Signed in from another device', 'Syncr keeps running when you sign out.', el('form', { method: 'post', action: '/logout' }, el('button', { class: 'btn' }, 'Sign out'))),
+    ...(local() ? [option('This browser tab', 'Signing out leaves Syncr running.', button('Sign out', () => act(async () => {
       await post('/logout');
       sessionStorage.removeItem('syncr-session');
       location.replace('/');
     })))] : []),
-    option('Open syncr from another device', published ? 'At ' + published : 'Off. Only this computer can open this page.', button(published ? 'Change' : 'Set up', () => go('settings', { sub: 'access' }))),
+    option('Open Syncr from another device', published ? 'At ' + published : 'Off. Only this computer can open this page.', button(published ? 'Change' : 'Set up', () => go('settings', { sub: 'access' }))),
     section('All folders'),
     option('Sync everything now', '', button('Sync', () => syncNow())),
     option('Check every copy', 'Compares your files with what each copy says it holds.', button('Check', () => check(false))),
-    section('syncr'), option('Version ' + build.version, built),
-    option('Stop syncr', 'Nothing syncs until you start it again.', button('Stop…', stop))];
+    section('Syncr'), option('Version ' + build.version, built),
+    option('Stop Syncr', 'Nothing syncs until you start it again.', button('Stop…', stop))];
 };
 
 function startup(current) {
@@ -1024,10 +1024,10 @@ function accessForm({ saved, running }) {
       }
       const reply = await post('/api/config', { port: v.port, origins: v.origins, passwordFile: v.passwordFile });
       go('settings');
-      say(reply.restart ? 'Saved. It takes effect the next time syncr starts.' : 'Saved');
+      say(reply.restart ? 'Saved. It takes effect the next time Syncr starts.' : 'Saved');
     } catch (e) { error.textContent = e.message; }
   } },
-  restart ? el('div', { class: 'info' }, 'A saved change takes effect the next time syncr starts.') : '',
+  restart ? el('div', { class: 'info' }, 'A saved change takes effect the next time Syncr starts.') : '',
   field('Address', origins, 'The address your proxy or Tailscale gives this computer, one per line. Leave it empty to turn this off.'),
   field('Password', password, 'Asked on the other device. It is not the passphrase of your folders. A new one works at once and signs the other devices out.'),
   more('More options', field('Port on this computer', input('port', { type: 'number', min: 0, max: 65535, value: saved.port }), '0 picks a free one. Now running on ' + running.port + '.'), field('Password file', file)),
@@ -1040,8 +1040,8 @@ const logKey = () => 'log ' + JSON.stringify(shown);
 
 /** type -> [icon, what happened], where the words may depend on the event; "needs" marks what went wrong. */
 const EVENTS = {
-  STARTED: ['settings', () => 'syncr started'],
-  STOPPED: ['settings', () => 'syncr stopped'],
+  STARTED: ['settings', () => 'Syncr started'],
+  STOPPED: ['settings', () => 'Syncr stopped'],
   SYNC_ADDED: ['syncs', e => nameOf(e.root) + ' started syncing'],
   SYNC_REMOVED: ['syncs', e => nameOf(e.root) + ' no longer syncs here'],
   PAUSED: ['syncs', e => nameOf(e.root) + ' was paused'],
@@ -1117,7 +1117,7 @@ const START = {
   new: { title: 'New folder', offer: 'Sync a new folder', help: 'Choose a folder and where its copy goes.', icon: 'plus' },
   join: { title: 'Join a folder', offer: 'Join a folder from another device', help: 'You have an invite, or the device is nearby.', icon: 'devices' },
   kit: { title: 'Recover a folder', offer: 'Recover a folder', help: 'You have a recovery kit.', icon: 'back' },
-  watch: { title: 'Folder already set up', offer: 'Use a folder already set up', help: 'Use this after an interruption if the folder already has syncr settings.', icon: 'files' }
+  watch: { title: 'Folder already set up', offer: 'Use a folder already set up', help: 'Use this after an interruption if the folder already has Syncr settings.', icon: 'files' }
 };
 
 const startChoices = () => el('div', { class: 'group' }, Object.entries(START).filter(([kind]) => kind !== 'kit' || local()).map(([kind, s]) => choice(s.offer, s.help, () => startWizard(kind), s.icon)));
@@ -1180,7 +1180,7 @@ function providerField(f, value = '', required = f.required) {
     const browse = button('Browse folders', event => event.currentTarget.replaceWith(folderPicker(control)));
     return field(f.label, el('div', { class: 'stack' }, control, browse));
   }
-  return field(f.label, control, f.control === 'path' ? 'Path on the computer running syncr' : '');
+  return field(f.label, control, f.control === 'path' ? 'Path on the computer running Syncr' : '');
 }
 
 /** The questions of one backend; what it can do without waits behind "More options". */
@@ -1203,11 +1203,11 @@ function dropboxSignIn(w) {
     return [el('p', { class: 'ok' }, 'Connected to Dropbox'), el('div', {}, link('Use another account', ev => connectDropbox(ev.target.closest('form'))))];
   }
   if (at?.state === 'waiting') {
-    return el('div', { class: 'info stack' }, el('p', { role: 'status' }, 'Allow access in the Dropbox tab, then come back here. Dropbox calls syncr “YourSyncr”.'),
+    return el('div', { class: 'info stack' }, el('p', { role: 'status' }, 'Allow access in the Dropbox tab, then come back here. Dropbox calls Syncr “YourSyncr”.'),
       el('div', { class: 'actions' }, button('Open Dropbox again', () => window.open(at.url, '_blank', 'noopener,noreferrer')), button('Cancel', () => dropDropbox(w))));
   }
-  return [el('p', { class: 'muted' }, w.kind === 'new' ? 'syncr keeps the encrypted copy in a folder of its own, inside the Apps folder. It cannot see the rest of your Dropbox.'
-    : 'Sign in to the same Dropbox account as the other device. syncr only sees its own folder there.'),
+  return [el('p', { class: 'muted' }, w.kind === 'new' ? 'Syncr keeps the encrypted copy in a folder of its own, inside the Apps folder. It cannot see the rest of your Dropbox.'
+    : 'Sign in to the same Dropbox account as the other device. Syncr only sees its own folder there.'),
     at?.error ? el('p', { class: 'error', role: 'alert' }, at.error) : '', el('div', {}, connect('Connect to Dropbox'))];
 }
 
@@ -1298,7 +1298,7 @@ const STEPS = {
     const target = own('folder', { required: true, placeholder: /^Win/.test(navigator.platform) ? 'C:\\Users\\me\\Documents\\notes' : '/Users/me/Documents/notes' });
     const empty = w.kind === 'join' || w.kind === 'kit';
     return [w.kind === 'kit' ? el('p', { class: 'info' }, 'Kit readable · ' + w.v.repository + '. Check the storage address before entering credentials.') : '', el('h2', {}, w.kind === 'new' ? 'Which folder do you want to sync?' : w.kind === 'watch' ? 'Where is it?' : 'Where should it go?'),
-      field('Folder', target, empty ? 'Choose an empty folder, or add a new name at the end. You can put your saved .syncrignore there first.' : 'On the computer that runs syncr.'), folderPicker(target)];
+      field('Folder', target, empty ? 'Choose an empty folder, or add a new name at the end. You can put your saved .syncrignore there first.' : 'On the computer that runs Syncr.'), folderPicker(target)];
   },
   invite: w => {
     const pairing = field('Pairing address', own('pairing', { placeholder: '192.168.1.20:41731' }), 'The other device shows it after “Wait for the device”.');
@@ -1345,12 +1345,12 @@ const STEPS = {
         el('input', { type: 'radio', name: 'place', value: id, checked: id === place, onchange: change }), title, el('p', { class: 'small muted' }, help)))),
       place === 'server' ? field('Kind of server', el('select', { name: 'server', onchange: change }, servers.map(x => el('option', { value: x.id, selected: x.id === b.id }, x.label)))) : '',
       b ? backendFields(b) : [el('div', { class: 'info' }, 'Both devices must be on at the same time to sync, and both need macOS or Linux. You invite the other one at the end.'),
-        status.peerListener ? '' : more('More options', field('Address of this computer', own('address', { placeholder: 'host:port' }), 'Leave it empty to let syncr choose.'))]];
+        status.peerListener ? '' : more('More options', field('Address of this computer', own('address', { placeholder: 'host:port' }), 'Leave it empty to let Syncr choose.'))]];
   },
   passphrase: w => {
     if (w.watched) {
       const b = w.watched.hasCredentials ? null : backendOf(w);
-      return [w.watched.hasPassphrase ? el('p', {}, 'syncr still has the passphrase of this folder.') : [el('h2', {}, 'What is its passphrase?'), field('Passphrase', input('passphrase', { type: 'password', required: true }))],
+      return [w.watched.hasPassphrase ? el('p', {}, 'Syncr still has the passphrase of this folder.') : [el('h2', {}, 'What is its passphrase?'), field('Passphrase', input('passphrase', { type: 'password', required: true }))],
         b && b.fields.some(f => f.secret) ? [el('h2', {}, 'Sign in to the storage'), backendFields(b, true)] : ''];
     }
     if (w.kind === 'new') return [el('h2', {}, 'Choose a passphrase'), el('p', { class: 'muted' }, 'It locks your files before they leave this computer. Nobody can recover it for you, so write it down.'), twice('Passphrase')];
@@ -1358,7 +1358,7 @@ const STEPS = {
   }
 };
 
-/** Folder names on the computer that runs syncr. Opening one also chooses it. */
+/** Folder names on the computer that runs Syncr. Opening one also chooses it. */
 function folderPicker(target) {
   const list = el('div', { class: 'picker', role: 'group', 'aria-label': 'Folders' });
   const show = async (path, chosen) => {
@@ -1421,7 +1421,7 @@ const LEAVE = {
   folder: async w => {
     if (w.kind !== 'watch') { if (w.peer) w.review = await setupPreview(w); return; }
     const info = await get('/api/roots/inspect', { folder: w.v.folder.trim() });
-    if (!info.syncr) throw new Error('syncr never synced this folder. Go back and choose “Sync a new folder”.');
+    if (!info.syncr) throw new Error('Syncr never synced this folder. Go back and choose “Sync a new folder”.');
     w.watched = info;
   },
   invite: async w => {
@@ -1464,14 +1464,14 @@ const LEAVE = {
 
 async function importInto(w, what) {
   const info = await post('/api/local/admin', { action: 'import', ...what });
-  if (!backends().some(b => b.id === info.backend)) throw new Error('This syncr cannot use the storage “' + info.backend + '”.');
+  if (!backends().some(b => b.id === info.backend)) throw new Error('This Syncr cannot use the storage “' + info.backend + '”.');
   w.imported = info;
   w.v.repository = info.repository;
   for (const [key, value] of Object.entries(info.fields)) w.v['f.' + key] = value;
 }
 
 /**
- * An SSH server syncr has never seen is refused before a password is sent, because the password goes to
+ * An SSH server Syncr has never seen is refused before a password is sent, because the password goes to
  * whoever answers. The refusal is a question: this shows the key on offer and waits for a person. True when
  * it was trusted just now, so the action that failed is worth repeating.
  */
@@ -1486,7 +1486,7 @@ async function trustServer(query) {
   }
   return ask({
     title: 'Is this your server?', ok: 'Yes, continue',
-    body: [el('p', {}, 'syncr connects to ', el('b', {}, server), ' for the first time. It shows this key:'), el('div', { class: 'info mono' }, offer.keyType + ' ' + offer.fingerprint),
+    body: [el('p', {}, 'Syncr connects to ', el('b', {}, server), ' for the first time. It shows this key:'), el('div', { class: 'info mono' }, offer.keyType + ' ' + offer.fingerprint),
       offer.alreadyTrusted.length ? el('p', { class: 'error' }, 'Another kind of key is already recorded for it: ' + offer.alreadyTrusted.join(', ')) : '',
       el('p', { class: 'muted' }, 'Compare it with the one from the person who runs the server. If it is different, cancel: your password would go to whoever answers. A trusted key is written to ' + offer.store + '.')],
     run: async () => { await post('/api/trust/accept', { ...query, fingerprint: offer.fingerprint }); }
@@ -1584,7 +1584,7 @@ function stepForm(w) {
 function addDone(w) {
   const f = folderAt(w.done);
   if (!f) return [head(baseName(w.done) + ' is added'), el('p', { class: 'muted' }, 'Opening it…')];
-  return [head(nameOf(w.done) + ' is syncing'), el('div', { class: 'stack column' }, el('p', {}, 'You can close this page. syncr keeps working.'),
+  return [head(nameOf(w.done) + ' is syncing'), el('div', { class: 'stack column' }, el('p', {}, 'You can close this page. Syncr keeps working.'),
     el('p', { class: 'info' }, 'Confirm both directions. Add a small test file here and wait for it on the other device. Edit it there and check that the edit arrives here.'),
     w.kind === 'kit' ? el('div', { class: 'group' },
       option('Check recovered files', 'Wait for sync to finish, then download and compare. Check important files against a separate backup before relying on them.', button('Full check', () => check(true, f.root))),
@@ -1615,9 +1615,9 @@ const alone = (title, intro, ...body) => el('div', { class: 'alone', 'data-key':
 /** What replaces every page, when there is nothing to show yet or any more. */
 function wholePage() {
   if (signedOut) return location.hostname === '127.0.0.1'
-    ? alone('You are signed out', 'Open syncr from its icon or run:', copyable('syncr ui --open'))
+    ? alone('You are signed out', 'Open Syncr from its icon or run:', copyable('syncr ui --open'))
     : alone('You are signed out', 'Reload this page to sign in.', button('Reload', () => location.reload(), 'primary'));
-  if (misses > 1) return alone('syncr is stopped', 'Nothing syncs for now. Your files are safe on this computer. Start syncr again from its icon, or run:', copyable('syncr daemon start'));
+  if (misses > 1) return alone('Syncr is stopped', 'Nothing syncs for now. Your files are safe on this computer. Start Syncr again from its icon, or run:', copyable('syncr daemon start'));
   return status ? null : el('p', { class: 'muted' }, 'Loading…');
 }
 
@@ -1629,7 +1629,7 @@ function draw() {
   if (!page) {
     const empty = !status.roots.length && !status.unopened.length;
     if (empty && status.opening) page = el('p', { class: 'muted' }, 'Opening your folders…');
-    else if (empty && !['add', 'log', 'settings'].includes(route.page)) page = alone('Welcome to syncr', 'Your folders, the same on all your devices. Encrypted before they leave this computer.', startChoices());
+    else if (empty && !['add', 'log', 'settings'].includes(route.page)) page = alone('Welcome to Syncr', 'Your folders, the same on all your devices. Encrypted before they leave this computer.', startChoices());
     else {
       page = el('div', { 'data-key': address({ ...route, sel: '' }) }, PAGES[route.page]());
       const inside = route.sel && DETAILS[route.page] ? DETAILS[route.page]() : null;
@@ -1650,7 +1650,7 @@ function drawFrame(empty) {
     icon(page), name, page === 'needs' && waiting ? el('b', {}, waiting) : ''))));
   const overall = waiting ? ['bad', waiting === 1 ? '1 thing needs you' : waiting + ' things need you'] : empty ? ['off', 'No folder yet'] : status.roots.every(f => f.paused) ? ['off', 'Paused']
     : states.some(s => s[0] === 'busy') ? ['busy', 'Syncing…'] : states.some(s => s[0] !== 'ok') ? ['off', 'Some folders are waiting'] : ['ok', 'Up to date'];
-  morph($('state'), el('div', { id: 'state', class: 'small muted' }, badge(overall), el('p', {}, 'syncr ' + status.ui.build.version)));
+  morph($('state'), el('div', { id: 'state', class: 'small muted' }, badge(overall), el('p', {}, 'Syncr ' + status.ui.build.version)));
 }
 
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && route.sel && !$('dialog').open) select(route.sel); });

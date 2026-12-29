@@ -12,6 +12,8 @@
          case-insensitive volume. The bundle name is what people see. -->
     <key>CFBundleExecutable</key>
     <string>SyncrMenuBar</string>
+    <key>CFBundleIconFile</key>
+    <string>Syncr</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

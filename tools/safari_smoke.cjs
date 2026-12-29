@@ -20,7 +20,7 @@ const syncr = (...args) => execFileSync(binary, args, { cwd: home, env, timeout:
     browser = await webkit.launch();
     const page = await browser.newPage();
     await page.goto(syncr('ui').split(/\r?\n/)[0]);
-    await page.getByRole('heading', { name: 'Welcome to syncr' }).waitFor();
+    await page.getByRole('heading', { name: 'Welcome to Syncr' }).waitFor();
     // The page's own helper, before any reload: a reload would drop the link's referrer policy.
     // An unknown sign-in is refused by the handler, so reaching that refusal proves the post got in.
     const status = await page.evaluate(() => post('/api/local/dropbox/state', { login: 'none' }).then(() => 200, e => e.status));

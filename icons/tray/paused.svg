@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <title>Paused</title>
+  <defs>
+    <mask id="room" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><path d="M0 0H16V16H0Z" fill="#fff"/><circle cx="11.5" cy="11.5" r="5.5"/></mask>
+    <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6dad3"/><stop offset="1" stop-color="#b7bdb3"/></linearGradient>
+    <path id="folder" d="M2 8.8A.8 .8 0 0 1 2.8 8H5.69A.7 .7 0 0 1 6.21 8.23L7.59 9.77A.7 .7 0 0 0 8.11 10H13.2A.8 .8 0 0 1 14 10.8V11.6A2.4 2.4 0 0 1 11.6 14H4.4A2.4 2.4 0 0 1 2 11.6Z"/>
+  </defs>
+  <g mask="url(#room)">
+    <rect width="16" height="16" rx="3.5" fill="url(#fill)"/>
+    <use href="#folder" fill="#3f4640"/>
+    <use href="#folder" fill="#6b746c" transform="rotate(180 8 8)"/>
+  </g>
+  <circle cx="11.5" cy="11.5" r="4.5" fill="#4d544e"/>
+  <path d="M10 9h1v5h-1zM12 9h1v5h-1z" fill="#fff"/>
+</svg>

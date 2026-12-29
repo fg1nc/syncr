@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <title>Syncr</title>
+  <!-- app.svg redrawn on the pixel grid of its smallest size, where a plain reduction blurs the gap. -->
+  <defs>
+    <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d3ff8f"/><stop offset="1" stop-color="#a8ea55"/></linearGradient>
+    <path id="folder" d="M3 8.8A.8 .8 0 0 1 3.8 8H5.93A.6 .6 0 0 1 6.38 8.2L7.82 9.8A.6 .6 0 0 0 8.27 10H12.2A.8 .8 0 0 1 13 10.8V11A2 2 0 0 1 11 13H5A2 2 0 0 1 3 11Z"/>
+  </defs>
+  <rect x="1" y="1" width="14" height="14" rx="3.2" fill="url(#fill)"/>
+  <use href="#folder" fill="#0d1a13"/>
+  <use href="#folder" fill="#23794a" transform="rotate(180 8 8)"/>
+</svg>

@@ -59,7 +59,15 @@ def check_bundle(app: Path) -> dict[str, object]:
     launcher = app / "Contents" / "MacOS" / plist["CFBundleExecutable"]
     if not launcher.is_file():
         raise ValueError(f"bundle has no {launcher.name} executable")
-    native_notices.check(app / "Contents" / "Resources", "LICENSE.txt", "NOTICE.txt")
+    resources = app / "Contents" / "Resources"
+    icon = resources / (plist.get("CFBundleIconFile", "") + ".icns")
+    if not icon.is_file():
+        raise ValueError("bundle has no application icon")
+    for drawing in (Path(__file__).resolve().parent.parent / "icons/menu").glob("*.svg"):
+        for scale in ("", "@2x"):
+            if not (resources / f"menu-{drawing.stem}{scale}.png").is_file():
+                raise ValueError(f"bundle has no menu-{drawing.stem}{scale}.png")
+    native_notices.check(resources, "LICENSE.txt", "NOTICE.txt")
     return plist
 
 

@@ -73,22 +73,25 @@ automatically after a failure.
 | Start at login | selects the behavior at the next sign-in |
 | Command line tool | links or unlinks `~/.local/bin/syncr`, and says what it did |
 
-The icon is a template symbol, so macOS tints it for light and dark menu bars:
+The icon is two identical folders, one turned over. It is a template image, so macOS tints it for
+light and dark menu bars. A badge gives the state by its shape, and VoiceOver reads the state in words:
 
-| State | Symbol |
+| State | Badge |
 | --- | --- |
-| Watching folders | `checkmark.circle` |
-| Delivery pending or opening folders | `clock` |
-| No folders | `folder` |
-| Scan only | `eye.slash` |
-| Syncing | `arrow.triangle.2.circlepath` |
-| Paused | `pause.circle` |
-| Conflicts | `exclamationmark.circle` |
-| A folder needs attention | `exclamationmark.triangle` |
-| Daemon not running | `bolt.horizontal.circle` |
+| Watching folders | none |
+| Delivery pending or opening folders | clock |
+| No folders | plus |
+| Scan only | minus |
+| Syncing | three dots |
+| Paused | two bars |
+| Conflicts | exclamation mark in a disc |
+| A folder needs attention | exclamation mark in a triangle |
+| Daemon not running | pale and struck through |
 
 A folder that needs attention is never hidden behind folders that are fine:
 the icon reports the worst state, not an average.
+
+The drawings and the script that turns them into image files are in [icons](../../icons/README.md).
 
 ## How it finds the daemon
 

@@ -1368,7 +1368,7 @@ public final class WebUi implements AutoCloseable {
         if (folder != null && !folder.isBlank()) {
             Path path = Path.of(folder).toAbsolutePath().normalize();
             if (!io.fginc.syncr.engine.Config.exists(path)) {
-                throw new IllegalArgumentException(path + " is not a syncr folder");
+                throw new IllegalArgumentException(path + " is not a Syncr folder");
             }
             return io.fginc.syncr.engine.Config.load(path).providerConfig();
         }
@@ -1378,7 +1378,7 @@ public final class WebUi implements AutoCloseable {
     private static String providerOf(String folder) {
         Path path = Path.of(folder).toAbsolutePath().normalize();
         if (!io.fginc.syncr.engine.Config.exists(path)) {
-            throw new IllegalArgumentException(path + " is not a syncr folder");
+            throw new IllegalArgumentException(path + " is not a Syncr folder");
         }
         return io.fginc.syncr.engine.Config.load(path).providerId();
     }

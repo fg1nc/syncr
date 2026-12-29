@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 18">
+  <title>Not running</title>
+  <defs>
+    <path id="folder" d="M1 9.2A1.2 1.2 0 0 1 2.2 8H5.17A1.2 1.2 0 0 1 6.06 8.4L8.94 11.6A1.2 1.2 0 0 0 9.83 12H14.8A1.2 1.2 0 0 1 16 13.2V14A3 3 0 0 1 13 17H4A3 3 0 0 1 1 14Z"/>
+    <mask id="room" maskUnits="userSpaceOnUse" x="0" y="0" width="21" height="18"><path d="M0 0H21V18H0Z" fill="#fff"/><path d="M2.3 1.5L17.7 16.9" stroke="#000" stroke-width="4" stroke-linecap="round"/></mask>
+  </defs>
+  <g mask="url(#room)" opacity=".5">
+    <use href="#folder"/>
+    <use href="#folder" transform="rotate(180 8.5 9)"/>
+  </g>
+  <path d="M2.3 1.5L17.7 16.9" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

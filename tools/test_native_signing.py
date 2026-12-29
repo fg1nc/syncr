@@ -35,6 +35,7 @@ class NativeSigningTest(unittest.TestCase):
             source.mkdir(parents=True)
             for name in ("build-app.sh", "notarize.sh", "Info.plist"):
                 shutil.copy2(REPO / "macos/SyncrMenuBar" / name, source)
+            shutil.copytree(REPO / "macos/SyncrMenuBar/Resources", source / "Resources")
 
             def script(name, commands):
                 path = root / name

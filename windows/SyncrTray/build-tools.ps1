@@ -30,7 +30,7 @@ echo %WindowsSdkVerBinPath%x64\signtool.exe>"$objects\signtool.txt"
 cd /d "$PSScriptRoot" || exit /b 1
 rc /nologo /dSYNCR_NUMBERS=$numbers /dSYNCR_VERSION=\"$Version\" /fo "$objects\SyncrTray.res" SyncrTray.rc || exit /b 1
 cl /nologo /std:c++20 /utf-8 /permissive- /EHsc /O2 /MT /W4 /WX /guard:cf /Fo"$objects\\" /Fe"$app\SyncrTray.exe" SyncrTray.cpp "$objects\SyncrTray.res" ^
-  /link /SUBSYSTEM:WINDOWS /MANIFEST:NO /guard:cf /DYNAMICBASE /NXCOMPAT ws2_32.lib user32.lib shell32.lib gdi32.lib gdiplus.lib advapi32.lib ole32.lib windowsapp.lib || exit /b 1
+  /link /SUBSYSTEM:WINDOWS /MANIFEST:NO /guard:cf /DYNAMICBASE /NXCOMPAT ws2_32.lib user32.lib shell32.lib gdi32.lib advapi32.lib ole32.lib windowsapp.lib || exit /b 1
 "@ | Set-Content -LiteralPath $script -Encoding Default
     & $env:ComSpec /d /c "`"$script`""
     if ($LASTEXITCODE -ne 0) { throw 'SyncrTray did not compile.' }
