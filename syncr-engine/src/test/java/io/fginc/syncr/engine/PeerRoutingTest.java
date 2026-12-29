@@ -358,13 +358,19 @@ class PeerRoutingTest {
         private void ready(Daemon... daemons) throws InterruptedException {
             for (Daemon daemon : daemons) {
                 assertTrue(daemon.awaitRootsOpen(Duration.ofSeconds(60)), "daemon opened its root");
+                // Finishing the start is not hosting the folder: a folder that did not open leaves
+                // the runtime with nothing to connect, and only the daemon knows why.
+                assertEquals(
+                        1,
+                        daemon.sessions().size(),
+                        () -> "the folder is not hosted; unopened: " + daemon.unopened() + ", events: "
+                                + daemon.events());
             }
         }
 
         private Daemon daemon(Path config) throws IOException, InterruptedException {
-            Daemon daemon =
-                    Daemon.start(config, Roots.load(config), Daemon.PassphraseSource.NONE, RootSession.Listener.NONE);
-            assertTrue(daemon.awaitRootsOpen(Duration.ofSeconds(60)), "daemon opened its root: " + config);
+            Daemon daemon = starting(config);
+            ready(daemon);
             return daemon;
         }
     }

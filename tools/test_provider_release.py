@@ -32,19 +32,26 @@ def write_suite(path, cases, stdout=""):
 
 
 class ProviderReleaseGateTest(unittest.TestCase):
-    def run_gate(self, cases, live=(), require_live=True):
+    def run_gate(self, cases, live=(), require_live=True, other=(), last_build=False):
         """Invoke the actual CLI entry point while substituting Gradle-produced report files."""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             live_runs = iter(live)
 
+            def suites():
+                results = root / "syncr-cli/build/test-results/test"
+                if cases is not None:
+                    write_suite(results / "TEST-io.fginc.syncr.cli.ProviderReleaseMatrixTest.xml", cases)
+                if other:
+                    write_suite(results / "TEST-io.fginc.syncr.cli.OtherTest.xml", other)
+
             def gradle(command, **kwargs):
+                self.assertFalse(last_build, "the last build is judged as it is")
                 if require_live:
                     self.assertIn("--no-build-cache", command)
                 if ":syncr-cli:providerLiveSmoke" not in command:
                     self.assertEqual(require_live, "--rerun-tasks" in command)
-                    if cases is not None:
-                        write_suite(root / "syncr-cli/build/test-results/test/TEST-io.fginc.syncr.cli.ProviderReleaseMatrixTest.xml", cases)
+                    suites()
                 else:
                     backend, protocol, status = next(live_runs)
                     path = root / "syncr-cli/build/test-results/providerLiveSmoke/TEST-smoke.xml"
@@ -54,7 +61,10 @@ class ProviderReleaseGateTest(unittest.TestCase):
                         write_suite(path, [("smoke", status)], marker)
                 return SimpleNamespace(returncode=0)
 
-            argv = ["provider_release.py"] + (["--require-live"] if require_live else [])
+            if last_build:
+                suites()
+            argv = ["provider_release.py"] + (["--require-live"] if require_live else []) \
+                + (["--from-last-build"] if last_build else [])
             for index in range(len(live)):
                 argv.extend(["--live-config", str(root / f"private-{index}.properties")])
             with patch.object(release, "ROOT", root), \
@@ -113,6 +123,35 @@ class ProviderReleaseGateTest(unittest.TestCase):
                 self.assertEqual(1, code)
                 self.assertEqual("failed", summary["release_gate"])
                 self.assertEqual(1, sum(map(len, summary["missing_matrix_cases"].values())))
+
+    def test_a_cli_test_of_another_system_may_be_skipped(self):
+        code, summary = self.run_gate(all_cases(), other=[("only on macOS", "skipped"), ("everywhere", None)],
+                                      require_live=False)
+        self.assertEqual(0, code)
+        self.assertEqual("blocked", summary["release_gate"])
+        self.assertEqual(["dropbox"], summary["missing_live_families"])
+        self.assertEqual(1, summary["cli_tests"]["skipped"])
+
+    def test_a_cli_test_that_fails_outside_the_matrix_still_fails_the_gate(self):
+        for status in ("failure", "error"):
+            with self.subTest(status=status):
+                code, summary = self.run_gate(all_cases(), other=[("anything", status)], require_live=False)
+                self.assertEqual(1, code)
+                self.assertEqual("failed", summary["release_gate"])
+
+    def test_the_last_build_is_judged_by_the_same_rules_without_running_it(self):
+        skipped = [("FILESYSTEM: QUOTA", "skipped") if name == "FILESYSTEM: QUOTA" else (name, status)
+                   for name, status in all_cases()]
+        for cases, expected_code, gate in ((all_cases(), 0, "blocked"), (skipped, 1, "failed"), (None, 1, "failed")):
+            with self.subTest(gate=gate):
+                code, summary = self.run_gate(cases, require_live=False, last_build=True)
+                self.assertEqual(expected_code, code)
+                self.assertEqual(gate, summary["release_gate"])
+                self.assertTrue(summary["from_last_build"])
+
+    def test_the_last_build_is_never_live_evidence(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.run_gate(all_cases(), last_build=True)
 
     def test_duplicate_case_does_not_mask_incomplete_evidence(self):
         cases = all_cases()

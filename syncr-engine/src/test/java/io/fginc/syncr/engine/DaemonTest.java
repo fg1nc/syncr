@@ -236,6 +236,54 @@ class DaemonTest {
         }
     }
 
+    /** Whatever stops one folder from opening is reported for it, and the next folders still open. */
+    @Test
+    void anErrorWhileOpeningOneFolderLeavesTheOthersHosted() throws Exception {
+        Path config = dir.resolve("config");
+        Roots roots = Roots.load(config);
+        String store = "error-" + dir.getFileName();
+        Path pass = Files.writeString(dir.resolve("pass"), Corpus.PASSPHRASE);
+        List<Path> folders = List.of(dir.resolve("broken"), dir.resolve("short"), dir.resolve("sound"));
+        for (Path folder : folders) {
+            Files.createDirectories(folder);
+            Workspace.init(
+                            folder,
+                            "memory",
+                            Map.of("store", store + "-" + folder.getFileName()),
+                            Corpus.PASSPHRASE.toCharArray(),
+                            Corpus.SIZE,
+                            Providers.discover())
+                    .close();
+            roots.put(new Roots.Entry(folder, Optional.of(pass), Optional.empty()));
+        }
+        roots.save();
+        MemoryStores.intercept(store + "-broken", (request, key) -> {
+            throw new NoClassDefFoundError("missing/Part");
+        });
+        MemoryStores.intercept(store + "-short", (request, key) -> {
+            throw new OutOfMemoryError("Java heap space");
+        });
+        try (Daemon daemon = Daemon.start(config, roots, Daemon.PassphraseSource.NONE, RootSession.Listener.NONE)) {
+            assertTrue(daemon.awaitRootsOpen(Duration.ofSeconds(30)));
+            assertEquals(1, daemon.sessions().size(), daemon.unopened().toString());
+            assertTrue(daemon.session(folders.get(2)).isPresent());
+            Map<String, String> reasons = new java.util.HashMap<>();
+            daemon.unopened().forEach(u -> reasons.put(u.root().getFileName().toString(), u.reason()));
+            assertEquals(java.util.Set.of("broken", "short"), reasons.keySet());
+            assertEquals("java.lang.NoClassDefFoundError: missing/Part", reasons.get("broken"));
+            assertTrue(reasons.get("short").startsWith("not enough memory"), reasons.get("short"));
+            assertTrue(reasons.get("short").contains("Retrying"), reasons.get("short"));
+
+            MemoryStores.intercept(store + "-short", MemoryStores.Interceptor.NONE);
+            await(
+                    () -> daemon.session(folders.get(1)).isPresent(),
+                    () -> "unopened once there is memory: " + daemon.unopened());
+            assertEquals(1, daemon.unopened().size());
+        } finally {
+            folders.forEach(folder -> MemoryStores.forget(store + "-" + folder.getFileName()));
+        }
+    }
+
     @Test
     void twoRootsOfOneRepositoryStayInSyncThroughTheDaemon() throws Exception {
         String store = "daemon-" + dir.getFileName();

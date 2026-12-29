@@ -328,7 +328,9 @@ public final class PeerRuntime implements AutoCloseable {
                 }
                 continue;
             }
-            if (state.connecting || now < state.nextAttemptMillis) continue;
+            // A probe that connects ends the relayed link before its own is installed. A dial in
+            // between would replace the session that the probe has just opened.
+            if (state.connecting || state.probing || now < state.nextAttemptMillis) continue;
             state.connecting = true;
             state.connection = "connecting";
             workers.submit(() -> connect(state));
@@ -353,9 +355,12 @@ public final class PeerRuntime implements AutoCloseable {
             // The relayed link has to go first. startLink keeps whichever link is already live,
             // so installing the direct session before closing the relay one would throw away the
             // session just established and leave the peer on the route it was trying to leave.
-            Link previous = state.link;
+            Link previous;
+            synchronized (state) {
+                previous = state.link;
+                state.link = null;
+            }
             RelayRoute previousRoute = state.relayRoute;
-            state.link = null;
             state.relayRoute = null;
             state.route = "direct";
             state.directRetryMillis = 0;
@@ -579,7 +584,7 @@ public final class PeerRuntime implements AutoCloseable {
                 Thread.currentThread().interrupt();
                 return;
             } catch (IOException | RuntimeException e) {
-                failed(state, diagnostic(e), true);
+                failed(state, link, e);
                 link.session.close();
                 break;
             }
@@ -640,7 +645,7 @@ public final class PeerRuntime implements AutoCloseable {
                             state.root.workspace().epoch());
             state.observe(report);
         } catch (IOException | RuntimeException e) {
-            failed(state, diagnostic(e), true);
+            failed(state, link, e);
             throw e;
         }
     }
@@ -670,6 +675,13 @@ public final class PeerRuntime implements AutoCloseable {
 
     public PeerConfiguration configuration() {
         return configuration;
+    }
+
+    /** Records why {@code link} ended, unless the peer is on another one: that one is not failing. */
+    private void failed(State state, Link link, Exception e) {
+        synchronized (state) {
+            if (state.link == link) failed(state, diagnostic(e), true);
+        }
     }
 
     private void failed(State state, String message, boolean connected) {
