@@ -1,8 +1,8 @@
 cask "syncr-app" do
-  version "0.4.1"
-  sha256 "5ad773749ac332885271c49e91f4bafcfaa77e69f06035e32fcd39d632fb77ca"
+  version "0.5.0"
+  sha256 "836894fdeea2ce9e03ca7383addbc89e07625aad34eddf6155895df85404d477"
 
-  url "https://github.com/fg1nc/syncr/releases/download/v0.4.1/syncr-0.4.1-macos-aarch64-app.zip"
+  url "https://github.com/fg1nc/syncr/releases/download/v0.5.0/syncr-0.5.0-macos-aarch64-app.zip"
   name "Syncr"
   desc "Menu bar app for syncr, with the native command inside it"
   homepage "https://github.com/fg1nc/syncr"
@@ -10,11 +10,16 @@ cask "syncr-app" do
   depends_on arch: :arm64
   depends_on macos: :ventura
 
-  app "SyncrMenuBar.app"
+  app "Syncr.app"
+
+  uninstall quit: "io.fginc.syncr.menubar"
 
   caveats <<~EOS
     Opening the app starts syncing. Quit menu bar icon leaves syncing
-    active. Choose Stop Syncr before an upgrade or removal.
+    active.
+
+    brew upgrade restarts syncing as the new version. What you stopped or
+    paused stays that way. Choose Stop Syncr before brew uninstall.
 
     Check the release notes for Apple notarisation before opening a
     downloaded app. The archive checksum alone cannot confirm it.
