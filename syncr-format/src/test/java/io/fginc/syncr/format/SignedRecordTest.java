@@ -45,7 +45,8 @@ class SignedRecordTest {
                         ObjectKind.CHECKPOINT,
                         Checkpoint.namespace(fx.actor),
                         one,
-                        a -> new Checkpoint(fx.repoId, 1, a, 1, List.of(), ref, 0, 0).encode(),
+                        a -> new Checkpoint(fx.repoId, 1, a, a, 1, 1, new byte[32], Optional.empty(), 1, ref, 0, 0)
+                                .encode(),
                         () -> reader.readCheckpoint(fx.fetcher, fx.actor, 1)),
                 new Kind(
                         ObjectKind.MEMBERSHIP,
