@@ -60,7 +60,7 @@ public final class RepositoryWriter {
         this(sealer, key, Map.of());
     }
 
-    /** Parent manifests keyed by the successor version id. Use only the current epoch for reuse. */
+    /** Manifests to reuse, each of an earlier version by the same author, keyed by the new version's id. */
     public RepositoryWriter(ObjectSealer sealer, ActorKey key, Map<VersionId, DataPacker.Previous> previous) {
         this.sealer = sealer;
         this.key = key;

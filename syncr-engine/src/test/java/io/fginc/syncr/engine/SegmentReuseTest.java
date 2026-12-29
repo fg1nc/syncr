@@ -10,6 +10,7 @@ import io.fginc.syncr.filesystem.Scanner;
 import io.fginc.syncr.format.FileManifest;
 import io.fginc.syncr.format.ManifestEntry;
 import io.fginc.syncr.format.ObjectRef;
+import io.fginc.syncr.format.Sha256;
 import io.fginc.syncr.model.RepositoryPath;
 import io.fginc.syncr.storage.spi.ObjectKey;
 import io.fginc.syncr.storage.spi.Providers;
@@ -17,6 +18,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -52,7 +54,7 @@ class SegmentReuseTest {
     }
 
     @Test
-    void anotherClientRestoresBothGenerationsAndCanReuseTheReceivedManifest() throws IOException {
+    void anotherClientRestoresBothGenerationsAndReusesNothingOfThem() throws IOException {
         Path location = dir.resolve("store");
         byte[] original = Corpus.bytes(94, P * 3 + 10);
         byte[] changed = original.clone();
@@ -77,11 +79,89 @@ class SegmentReuseTest {
                 other.reader().restore(other.fetcher(), before, history);
                 assertArrayEquals(original, history.toByteArray());
                 FileManifest reverted = publish(other, original);
-                assertEquals(after.entries().getFirst(), reverted.entries().getFirst());
-                assertNotEquals(before.entries().get(1), reverted.entries().get(1), "only use the immediate parent");
+                assertTrue(Collections.disjoint(objects(before), objects(reverted)));
+                assertTrue(Collections.disjoint(objects(after), objects(reverted)));
                 assertTrue(new Verifier(other).verify(true).ok());
             }
         }
+    }
+
+    @Test
+    void eachDeviceReusesItsOwnUploadsEvenAcrossAnEditByAnother() throws IOException {
+        Path location = dir.resolve("store");
+        byte[] bytes = Corpus.bytes(95, P * 3 + 10);
+        try (Workspace ws = Corpus.init(Files.createDirectory(dir.resolve("root")), location);
+                Workspace other = join(ws, location)) {
+            FileManifest first = publish(ws, bytes);
+            receive(other);
+            bytes[5] ^= 1;
+            FileManifest theirs = publish(other, bytes);
+            bytes[P + 5] ^= 1;
+            FileManifest theirsAgain = publish(other, bytes);
+            assertNotEquals(theirs.entries().get(1), theirsAgain.entries().get(1));
+            for (int i : List.of(0, 2, 3)) {
+                assertEquals(theirs.entries().get(i), theirsAgain.entries().get(i), "its own previous upload");
+            }
+            receive(ws);
+            bytes[2 * P + 5] ^= 1;
+            FileManifest mine = publish(ws, bytes);
+            assertEquals(first.entries().getLast(), mine.entries().getLast(), "unchanged since its own version");
+            for (int i : List.of(0, 1, 2)) {
+                assertNotEquals(first.entries().get(i), mine.entries().get(i));
+            }
+            assertTrue(Collections.disjoint(objects(theirsAgain), objects(mine)));
+
+            // What one device uploaded can go without touching what the other one published.
+            for (ObjectRef ref : objects(theirsAgain)) {
+                ws.provider().delete(new ObjectKey(ref.namespace(), ref.name().encoded()));
+            }
+            ByteArrayOutputStream rebuilt = new ByteArrayOutputStream();
+            ws.reader().restore(ws.fetcher(), mine, rebuilt);
+            assertArrayEquals(bytes, rebuilt.toByteArray());
+        }
+    }
+
+    /** A history can hold versions that borrowed from another device: such a version lends nothing. */
+    @Test
+    void aVersionMadeOfAnotherDevicesObjectsIsNotReused() throws IOException {
+        Path location = dir.resolve("store");
+        byte[] bytes = Corpus.bytes(96, P * 2 + 10);
+        try (Workspace ws = Corpus.init(Files.createDirectory(dir.resolve("root")), location);
+                Workspace other = join(ws, location)) {
+            FileManifest received = publish(ws, bytes);
+            receive(other);
+            bytes[P + 5] ^= 1;
+            publish(other, bytes);
+            String borrower =
+                    new Indexer(other).snapshot().presented().get(PATH).id().value();
+            other.state().transaction(tx -> {
+                try (var p = tx.connection()
+                        .prepareStatement("UPDATE version_object SET object_name = ?, object_hash = ? "
+                                + "WHERE version_id = ? AND ordinal = 0")) {
+                    ObjectRef ref = received.entries().getFirst().object();
+                    p.setString(1, ref.name().encoded());
+                    p.setString(2, Sha256.hex(ref.hash()));
+                    p.setString(3, borrower);
+                    assertEquals(1, p.executeUpdate());
+                }
+                return null;
+            });
+            bytes[P + 6] ^= 1;
+            FileManifest fresh = publish(other, bytes);
+            assertTrue(Collections.disjoint(objects(received), objects(fresh)));
+            bytes[P + 7] ^= 1;
+            assertEquals(
+                    fresh.entries().getFirst(), publish(other, bytes).entries().getFirst(), "reuse resumes from there");
+        }
+    }
+
+    private static List<ObjectRef> objects(FileManifest manifest) {
+        return manifest.entries().stream().map(ManifestEntry::object).toList();
+    }
+
+    private static void receive(Workspace ws) throws IOException {
+        new Indexer(ws).poll();
+        assertEquals(1, new Applier(ws).apply().applied());
     }
 
     @Test

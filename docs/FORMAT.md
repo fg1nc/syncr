@@ -129,7 +129,7 @@ There is one bootstrap per membership epoch: `meta/bootstrap` wraps `epochRoot[1
 
 A file is cut at fixed offsets `0, P, 2P, …`. Every piece of exactly `P` bytes is a **full segment** and occupies one DATA object alone. The last piece, when shorter than `P`, is a **tail**; tails and whole small files are **members** packed together into DATA objects until an object cannot take the next member. A member is addressed as `(objectName, offset, length)` and is never split across objects. Packing is a writer-side choice; a reader only follows addresses.
 
-Consequences the tests pin: a zero-length file references no data object; a file of exactly `P` bytes is one full segment; `P + 1` bytes is one full segment plus a one-byte member; a commit of 100 two-kilobyte files needs one DATA object at `B = 1 MiB`. Changing a middle segment of a large file reuses the untouched segment objects; inserting a byte near the start re-cuts everything after it.
+Consequences the tests pin: a zero-length file references no data object; a file of exactly `P` bytes is one full segment; `P + 1` bytes is one full segment plus a one-byte member; a commit of 100 two-kilobyte files needs one DATA object at `B = 1 MiB`. Changing a middle segment of a large file reuses the untouched segment objects of the same device's latest version of that file; inserting a byte near the start re-cuts everything after it.
 
 ## 8. Manifests, changesets and commits
 

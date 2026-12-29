@@ -820,8 +820,12 @@ public final class Publisher {
         }
     }
 
-    /** Only ordinary, provider-backed edits can borrow bytes from their materialized parent.
-     * Repair, export and retained publication each need a self-contained fresh set of objects. */
+    /**
+     * What an ordinary, provider-backed edit can borrow from: this device's own latest version of the
+     * path, never another device's. Only the device that uploaded an object may then depend on it, so
+     * it can one day give the object up without asking anyone. Repair, export and retained publication
+     * each need a self-contained fresh set of objects.
+     */
     private Optional<DataPacker.Previous> previous(Tx tx, Version next, ParentReads reads) throws SQLException {
         if (ws.retainedStore().isPresent()
                 || next.kind() != Kind.FILE
@@ -832,11 +836,12 @@ public final class Publisher {
                 .map(Materialization.Row::appliedVersion)
                 .orElse(null);
         if (id == null || !next.parents().contains(id)) return Optional.empty();
-        Version parent = tx.versions().load(id).orElseThrow();
-        if (parent.kind() != Kind.FILE) return Optional.empty();
-        var rows = tx.manifests().load(id);
-        if (rows.isEmpty()) return Optional.empty();
-        return Optional.of(new DataPacker.Previous(Indexer.fromRows(parent, rows), reads));
+        if (tx.versions().load(id).orElseThrow().kind() != Kind.FILE) return Optional.empty();
+        Optional<VersionId> lender = tx.manifests().latestOwned(next.path(), ws.actorId());
+        if (lender.isEmpty()) return Optional.empty();
+        Version own = tx.versions().load(lender.get()).orElseThrow();
+        var rows = tx.manifests().load(own.id());
+        return Optional.of(new DataPacker.Previous(Indexer.fromRows(own, rows), reads));
     }
 
     private Outcome run(Captured captured) {

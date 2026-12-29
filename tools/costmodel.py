@@ -512,7 +512,7 @@ def render():
     w("Measured, on the filesystem backend behind a counting provider: "
       "[SYN-029](probes/SYN-029.md) and its [evidence](evidence/benchmark-2026-09-19.json). "
       "The tables count objects written. Publication also reads back new dependencies. "
-      "Ordinary backend edits can reuse authenticated segments of their direct parent "
+      "Ordinary backend edits can reuse authenticated segments of the latest version of the file that the same device published, "
       "after reading them from the provider. On the [64 MiB one-byte edit](probes/SYN-029.md#segment-reuse), "
       "that means 4 PUTs and 68 GETs. A complete replacement can pay for comparisons "
       "without saving any writes. A cold restore now shares packed objects across members "

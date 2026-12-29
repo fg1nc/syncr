@@ -256,9 +256,10 @@ figure to use when a provider charges for traffic.
 **A changed large file is read back to save the upload.** An unchanged file is
 skipped entirely. For a changed one, the pieces that did not move are compared
 with what the location holds and reused: one byte in a 64 MiB file cost 4 MiB
-up and 68 MiB down. A file whose contents shift or change throughout is sent
-again in full. Large files that change often are the case to think about before
-syncing them.
+up and 68 MiB down. A device reuses only what it sent itself, so its first
+change to a large file that came from another device sends the whole file. A
+file whose contents shift or change throughout is sent again in full too. Large
+files that change often are the case to think about before syncing them.
 
 **A small edit costs one object size.** Rewriting a small file costs 3.0 MiB at
 the default `B` of 1 MiB, 0.8 MiB at 256 KiB, 12.0 MiB at 4 MiB — three objects
