@@ -830,15 +830,15 @@ come to depend on the libraries, Maven Central can be used again under the same 
 
 ## ADR-096 — A device gives up only what it uploaded itself
 
-Status: Accepted 2026-12-29, not implemented yet. Physical deletion stays disabled until the
-steps below are in place.
+Status: Accepted 2026-12-29, not implemented yet. [SYN-031](security/SYN-031.md) keeps physical
+deletion disabled until the rules below are in place and tested.
 
 A repository only grows. Every commit and checkpoint is a root, so the collector finds only the
-remains of failed uploads. [SYN-031](security/SYN-031.md) refuses deletion because no listing is
-a list of devices, and because neither a delay nor the agreement of the devices one can see
-stops an unseen device from publishing.
+remains of failed uploads. SYN-031 refuses deletion because no listing is a list of devices, and
+because neither a delay nor the agreement of the devices one can see stops an unseen device from
+publishing.
 
-The proposal removes the need for that list. **Only the device that uploaded an object decides
+This decision removes the need for that list. **Only the device that uploaded an object decides
 that it is no longer needed.** It alone knows its unfinished publications, and one lock on its
 folder orders its publications and its cleaning. An object that a device cannot account for is
 never deleted.
@@ -897,10 +897,11 @@ reclaim those.
 
 ### What a person sees
 
-"Keep everything" stays the default and deletes nothing. Cleaning is started by hand, with a
-preview that separates the space freed without losing a version, the space freed by giving up
-versions older than the chosen period, and the space that waits for other devices, each by name.
-The request is a signed record: each device cleans its own history when it reads it, after its
+"Keep everything" stays the default and deletes nothing. The other choices keep replaced content
+for 30 days, 90 days or 1 year. Cleaning is started by hand, with a preview that separates the
+space freed without losing a version, the space freed by giving up versions older than the chosen
+period, and the space that waits for other devices, each by name. One request serves every
+device: it is a signed record, and each device cleans its own history when it reads it, after its
 own checks.
 
 ### Refusals
@@ -908,7 +909,7 @@ own checks.
 | Situation | Behavior |
 | --- | --- |
 | Storage without deletion (S3 and Google Drive adapters today) | Refuse, and offer re-creation |
-| Exact names not visible at once (Google Drive searches for them; a folder that another program synchronizes) | Refuse where the adapter knows. Elsewhere, wait 24 hours after a retirement, which is a precaution and not a proof |
+| Exact names not visible at once (Google Drive searches for them; a folder that another program synchronizes) | Refuse where the adapter knows. Everywhere else, wait 24 hours after a retirement, which is a precaution and not a proof |
 | Retired device on a storage that can overwrite a name (FTP) | Refuse to clean up after it, because two retirements could replace each other |
 | Unfinished publication, commit waiting or refused, damaged current version, new epoch, re-created repository | Refuse until it is settled |
 | Folder with direct devices | Refuse to delete until retained stores apply the same checkpoints. Such a device already reads them, passes them on and does not deliver covered commits again |
