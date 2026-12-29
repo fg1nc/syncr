@@ -173,12 +173,7 @@ class PeerReplicationTest {
             Files.writeString(pair.rootA.resolve("note.txt"), "first offline version");
             pair.captureA();
             Files.writeString(pair.rootA.resolve("note.txt"), "second offline version");
-            assertThrows(
-                    PublisherRecoveryTest.Killed.class,
-                    () -> new Publisher(pair.a, point -> {
-                                if (point.equals("after-reserve")) throw new PublisherRecoveryTest.Killed(point);
-                            })
-                            .publish(Scanner.HashPolicy.ALL));
+            pair.a.state().transaction(tx -> tx.reserve()); // a sequence its author never publishes
             pair.reopenA();
             assertEquals(3L, pair.captureA().seq().orElseThrow());
             Files.writeString(pair.rootA.resolve("note.txt"), "third offline version");
